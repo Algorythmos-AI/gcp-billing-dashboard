@@ -530,14 +530,33 @@ function liveAlerts(computed, thisM, prevM){
       if(age>48) out.push([grp,"warn",name+": billing export stopped updating","Last update "+Math.round(age/24)+" days ago. Figures for recent days are missing until Google resumes the export."]);
     }
     if(live && !isClosed(c)){
-      const cutoff=new Date(Date.now()-2*864e5).toISOString().slice(0,10);
-      const days=Object.entries(live.daily||{}).filter(([d])=>d<=cutoff).sort((a,b)=>a[0]<b[0]?-1:1);
-      if(days.length>=8){
-        const [d,v]=days.at(-1), base=days.slice(-8,-1).reduce((a,x)=>a+x[1],0)/7;
-        if(v>base*1.5 && v-base>2) out.push([grp,"warn",name+": spending jumped on "+fmtDay(d), money(cur,v)+" that day against about "+money(cur,r2(base))+" a day the week before. Check Top items below for the cause."]);
+      const cutoff=new Date(Date.now()-2*864e5).toISOString().slice(0,10);   // the last two days are still filling in
+      const full=src=>Object.entries(src||{}).filter(([d])=>d<=cutoff).sort((a,b)=>a[0]<b[0]?-1:1);
+      // Usage (before credits) is what tells real growth apart from a credit running out.
+      const hasGross=Object.keys(live.dailyGross||{}).length>0;
+      const usageDays=full(hasGross? live.dailyGross : live.daily), billedDays=full(live.daily);
+      if(usageDays.length>=8){
+        const [d,v]=usageDays.at(-1), base=usageDays.slice(-8,-1).reduce((a,x)=>a+x[1],0)/7;
+        if(v>base*1.5 && v-base>2) out.push([grp,"warn",name+": usage jumped on "+fmtDay(d), money(cur,r2(v))+" of usage that day (before credits) against about "+money(cur,r2(base))+" a day the week before. Check Top items below for the cause."]);
       }
-      const prev=sum(c.months[prevM]?.svc);
-      if(c.rr.src==="live" && prev>5 && c.rr.value>prev*1.25) out.push([grp,"warn",name+": on pace to spend more than last month","About "+money(cur,r2(c.rr.value))+" a month at the last week's pace, against "+money(cur,r2(prev))+" in "+monthLong(prevM)+"."]);
+      const week=list=>list.slice(-7), perMonth=list=>list.length? sum(Object.fromEntries(list))/list.length*30.4 : 0;
+      const prevNet=sum(c.months[prevM]?.svc), prevGross=sum(live.monthsGross?.[prevM]);
+      const netPace=c.rr.value, grossPace=perMonth(week(usageDays));
+      if(c.rr.src==="live" && prevNet>5 && netPace>prevNet*1.25){
+        const usageFlat = hasGross && prevGross>0 && grossPace<=prevGross*1.25;
+        if(usageFlat){
+          // Same usage, bigger bill: credits that paid for part of last month have run out.
+          const lastCredit=[...billedDays].reverse().find(([day])=>(live.dailyGross?.[day]||0)>0.05 && (live.daily?.[day]||0)<(live.dailyGross[day]||0)*0.2);
+          out.push([grp,"warn",name+": credits no longer cover usage",
+            "Usage is steady at about "+money(cur,r2(grossPace))+" a month before credits (it was "+money(cur,r2(prevGross))+" in "+monthLong(prevM)+"). "+
+            "Credits paid for most of it"+(lastCredit?" until "+fmtDay(lastCredit[0]):"")+", so about "+money(cur,r2(netPace))+" a month is now billed, against "+money(cur,r2(prevNet))+" in "+monthLong(prevM)+". "+
+            "Nothing new is running; a monthly credit that renews will bring the bill down again for part of the month."]);
+        } else {
+          out.push([grp,"warn",name+": usage is growing",
+            "About "+money(cur,r2(hasGross?grossPace:netPace))+" a month of usage at the last week's pace"+(hasGross?" before credits":"")+", against "+money(cur,r2(hasGross?prevGross:prevNet))+" in "+monthLong(prevM)+". "+
+            "About "+money(cur,r2(netPace))+" a month after credits. Check Top items below for what grew."]);
+        }
+      }
     }
   }
   return out.sort((a,b)=>(a[1]==="bad"?0:1)-(b[1]==="bad"?0:1));
