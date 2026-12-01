@@ -2,9 +2,14 @@
   "name": "gcp-billing-dashboard",
   "private": true,
   "type": "module",
-  "engines": { "node": "22.x" },
+  "engines": {
+    "node": "22.x"
+  },
   "dependencies": {
     "@vercel/functions": "^3.10.1",
     "google-auth-library": "^11.3.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
   }
 }
