@@ -1,0 +1,892 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f5f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121419" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cloud Billing">
+<title>Cloud Billing</title>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5fd1'/%3E%3Cpath d='M8 22V14M14 22V9M20 22v-6M26 22V11' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f5f4ef; --card:#ffffff; --card2:#fbfaf7; --ink:#191a1f; --muted:#5d6170; --line:#e3e1d9;
+  --accent:#1f5fd1; --accent-ink:#ffffff; --good:#12764a; --bad:#b3401f;
+  --warn-bg:#fff3d1; --warn-ink:#6b4a00; --alert-bg:#fde6df; --alert-ink:#7a2410; --ok-bg:#e1f3ea;
+  --bar-bg:#ecebe4; --snap:#9aa0ad; --shadow:0 1px 2px rgba(20,20,30,.05),0 4px 16px rgba(20,20,30,.04);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#121419; --card:#1b1e25; --card2:#20242c; --ink:#eef0f4; --muted:#a2a7b4; --line:#2e323c;
+    --accent:#7fb0ff; --accent-ink:#0b1220; --good:#5fd29a; --bad:#ff9a78;
+    --warn-bg:#3a3010; --warn-ink:#ffe08a; --alert-bg:#3d1d14; --alert-ink:#ffc2ad; --ok-bg:#16352a;
+    --bar-bg:#2a2e37; --snap:#646a78; --shadow:none;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-behavior:smooth}
+*{-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.num{font-variant-numeric:tabular-nums}
+.sub{color:var(--muted);margin:0;font-size:.92rem}
+h1{font-size:1.15rem;margin:0;line-height:1.2}
+h2{font-size:1.2rem;margin:0}
+h3{font-size:.95rem;margin:20px 0 8px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+p{margin:6px 0}
+a{color:var(--accent)}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:10;background:var(--bg);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left))}
+.top-inner{max-width:1080px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:30px;height:30px;border-radius:8px;background:var(--accent);display:grid;place-items:center;flex:none}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px;box-shadow:var(--shadow)}
+.seg button{font:inherit;font-size:.92rem;font-weight:600;border:0;background:transparent;color:var(--muted);padding:8px 14px;border-radius:9px;cursor:pointer;min-height:44px;touch-action:manipulation}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:600;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--snap)}
+.status.live .dot{background:var(--good)} .status.err .dot{background:var(--bad)}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+@supports (background:color-mix(in srgb,red 50%,transparent)){.top{background:color-mix(in srgb,var(--bg) 88%,transparent)}}
+main{max-width:1080px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow);margin-top:14px}
+
+/* summary */
+.totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.tile{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.tile b{display:block;font-size:1.45rem;line-height:1.15}
+.tile span{color:var(--muted);font-size:.82rem}
+.acct-list,#closed{margin-top:14px;display:grid;gap:8px}
+.acct-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--ink);background:var(--card2)}
+.acct-row .nm{font-weight:700}
+.acct-row .grp{font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.acct-row .figs{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.acct-row .figs div b{display:block;font-size:1.05rem;overflow-wrap:anywhere}
+.acct-row .figs div span{font-size:.75rem;color:var(--muted)}
+.pill{display:inline-block;font-size:.8rem;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--good)} .pill.warn{background:var(--warn-bg);color:var(--warn-ink)} .pill.bad{background:var(--alert-bg);color:var(--alert-ink)}
+
+.alerts{display:grid;gap:8px;margin-top:10px}
+.alert{border-radius:12px;padding:12px 14px;font-size:.95rem}
+.alert.bad{background:var(--alert-bg);color:var(--alert-ink)} .alert.warn{background:var(--warn-bg);color:var(--warn-ink)}
+.alert b{display:block;margin-bottom:2px}
+
+/* account detail */
+.acct-head{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between;align-items:flex-start}
+.meta{font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
+.credit{margin-top:12px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.meter{height:10px;background:var(--bar-bg);border-radius:6px;overflow:hidden;margin:8px 0 4px}
+.meter div{height:100%;background:var(--good);border-radius:6px}
+.chart{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;align-items:end;height:180px;margin-top:6px}
+.col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;border:0;background:transparent;color:var(--ink);font:inherit;padding:0;cursor:pointer;min-width:0;touch-action:manipulation}
+.col .bar{border-radius:6px 6px 0 0;background:var(--accent);min-height:2px;max-width:72px;width:100%;margin:0 auto}
+.col .bar.snap{background:var(--snap)}
+.col .bar.mixed{background:linear-gradient(to top,var(--snap) 0 50%,var(--accent) 50% 100%)}
+.col .tot .short{display:none}
+.col .tot{font-size:.72rem;font-weight:700;text-align:center;margin-bottom:4px;overflow-wrap:anywhere;line-height:1.15}
+.col .lab{font-size:.78rem;text-align:center;padding:6px 0 2px;border-top:2px solid var(--line);color:var(--muted)}
+.col[aria-pressed="true"] .lab{border-top-color:var(--accent);color:var(--ink);font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.78rem;color:var(--muted);margin-top:6px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.spark{display:flex;align-items:end;gap:2px;height:64px;margin-top:6px}
+.spark div{flex:1;background:var(--accent);border-radius:2px 2px 0 0;min-height:1px;opacity:.85}
+.two{display:grid;grid-template-columns:1.25fr 1fr;gap:6px 24px}
+@media (max-width:760px){.two{grid-template-columns:1fr}}
+.row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .name{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.track{grid-column:1/-1;height:8px;background:var(--bar-bg);border-radius:6px;overflow:hidden}
+.fill{height:100%;border-radius:6px}
+.why{grid-column:1/-1;color:var(--muted);font-size:.88rem}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:.93rem}
+.kv span:nth-child(odd){overflow-wrap:anywhere}
+ul.acts{margin:4px 0 0;padding-left:20px}
+ul.acts li{margin:6px 0}
+details.more{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+details.more summary{cursor:pointer;font-weight:600;color:var(--accent);min-height:44px;display:flex;align-items:center}
+.sources li{margin:6px 0;overflow-wrap:anywhere}
+.rec-filter{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
+.rec-filter button{font:inherit;font-size:.82rem;font-weight:600;border:1px solid var(--line);background:var(--card2);color:var(--muted);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer}
+.rec-filter button[aria-pressed="true"]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.rec{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px;background:var(--card2)}
+.rec-top{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;justify-content:space-between}
+.rec-title{font-weight:700;min-width:0;overflow-wrap:anywhere}
+.rec-save{font-weight:700;color:var(--good);white-space:nowrap}
+.rec-meta{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.tag{font-size:.78rem;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--bar-bg);color:var(--muted)}
+.tag.switch{background:var(--alert-bg);color:var(--alert-ink)} .tag.reduce{background:var(--warn-bg);color:var(--warn-ink)}
+.tag.delete{background:#ece6fb;color:#4b2fa3} .tag.keep,.tag.done{background:var(--ok-bg);color:var(--good)}
+@media (prefers-color-scheme: dark){.tag.delete{background:#2c2347;color:#c9b8ff}}
+.rec dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:6px 0 0;font-size:.9rem}
+.rec dt{color:var(--muted)} .rec dd{margin:0;overflow-wrap:anywhere}
+@media (max-width:520px){.rec dl{grid-template-columns:1fr} .rec dt{margin-top:4px}}
+/* products / switch */
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:12px}
+.pcard{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--card2);display:flex;flex-direction:column;gap:8px;min-width:0}
+.phead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.phead h3{margin:2px 0 0;font-size:1.05rem;text-transform:none;letter-spacing:0;color:var(--ink)}
+.pmeta{font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);overflow-wrap:anywhere}
+.toggle{flex:none;width:64px;height:44px;border:0;background:transparent;padding:0;cursor:pointer;display:grid;place-items:center;touch-action:manipulation}
+.toggle .track2{width:54px;height:32px;border-radius:999px;background:var(--bar-bg);border:1px solid var(--line);position:relative;transition:background .2s}
+.toggle .knob{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
+.toggle[aria-checked="true"] .track2{background:var(--good)}
+.toggle[aria-checked="true"] .knob{left:25px}
+.toggle[aria-checked="mixed"] .track2{background:var(--warn-ink)}
+.toggle[aria-checked="mixed"] .knob{left:14px}
+.toggle:disabled{cursor:not-allowed;opacity:.45}
+.chip2{align-self:flex-start;font-size:.82rem;font-weight:700;border-radius:999px;padding:4px 10px;background:var(--bar-bg);color:var(--muted)}
+.chip2.on{background:var(--ok-bg);color:var(--good)} .chip2.off{background:var(--bar-bg);color:var(--ink)}
+.chip2.busy{background:#e3ecfd;color:#1f4fae} .chip2.warn{background:var(--warn-bg);color:var(--warn-ink)} .chip2.bad{background:var(--alert-bg);color:var(--alert-ink)}
+@media (prefers-color-scheme: dark){.chip2.busy{background:#1d2b47;color:#a9c6ff}}
+.pmoney{font-size:.9rem;margin:0}
+.pfoot{font-size:.84rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.link-btn{font:inherit;font-size:.88rem;font-weight:600;color:var(--accent);background:none;border:0;padding:10px 4px;min-height:44px;cursor:pointer}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:.88rem}
+.steps li{display:grid;grid-template-columns:22px 1fr;gap:6px;align-items:start}
+.steps .ic{text-align:center} .steps .nt{color:var(--muted);font-size:.8rem;grid-column:2}
+.pmsg{border-radius:10px;padding:10px 12px;font-size:.9rem}
+.pmsg.warn{background:var(--warn-bg);color:var(--warn-ink)} .pmsg.bad{background:var(--alert-bg);color:var(--alert-ink)}
+.pmsg .row-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.btn{font:inherit;font-weight:700;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 16px;min-height:44px;cursor:pointer;touch-action:manipulation}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{background:#c23a1c;border-color:#c23a1c;color:#fff}
+.btn.go{background:#12764a;border-color:#12764a;color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.res-list{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px;font-size:.86rem}
+.res-list li{display:flex;justify-content:space-between;gap:10px} .res-list .st{font-weight:700;white-space:nowrap}
+.skel{height:14px;border-radius:6px;background:linear-gradient(90deg,var(--bar-bg),var(--card2),var(--bar-bg));background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+dialog#sheet{border:0;padding:0;border-radius:18px;max-width:560px;width:calc(100% - 32px);background:var(--card);color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+dialog#sheet::backdrop{background:rgba(10,12,18,.55)}
+.sheet-inner{padding:20px;max-height:min(80vh,760px);overflow:auto}
+.sheet-inner h3{margin:0 0 4px;font-size:1.2rem;text-transform:none;letter-spacing:0;color:var(--ink)}
+.sheet-sec{margin-top:14px}
+.sheet-sec h4{margin:0 0 6px;font-size:.82rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.sheet-sec label{display:flex;gap:10px;align-items:center;min-height:44px;font-size:.95rem}
+.sheet-sec input[type=radio],.sheet-sec input[type=checkbox]{width:20px;height:20px}
+.sheet-sec input[type=text],.sheet-sec input[type=date]{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card2);color:var(--ink);min-height:44px}
+.sheet-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;position:sticky;bottom:0;background:var(--card);padding-top:8px}
+.sheet-err{color:var(--bad);font-weight:600;margin:10px 0 0;min-height:1em}
+.toast{visibility:hidden;position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(150%);background:var(--ink);color:var(--card);padding:12px 18px;border-radius:12px;font-weight:600;max-width:calc(100% - 32px);transition:transform .25s;z-index:50}
+.toast.show{visibility:visible;transform:translateX(-50%) translateY(0)}
+@media (max-width:520px){
+  dialog#sheet{margin:auto 0 0;width:100%;max-width:100%;border-radius:18px 18px 0 0}
+  .sheet-inner{padding:18px 16px calc(16px + env(safe-area-inset-bottom));max-height:88vh}
+  .sheet-actions .btn{flex:1}
+  .plist{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion: reduce){.toggle .knob,.toggle .track2,.toast,.skel{transition:none;animation:none}}
+.hidden{display:none !important}
+@media (max-width:520px){
+  .seg{width:100%} .seg button{flex:1;padding:8px 6px}
+  .totals{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tile{padding:10px} .tile b{font-size:1.1rem;overflow-wrap:anywhere}
+  .acct-row{grid-template-columns:1fr} .acct-row .pill{justify-self:start;white-space:normal}
+  .acct-row .figs div b{font-size:.95rem}
+  .acct-head .pill{white-space:normal}
+  .chart{gap:3px} .col .tot{font-size:.75rem} .col .tot .full{display:none} .col .tot .short{display:inline}
+  .card{padding:14px;border-radius:14px}
+}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="top-inner">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 32 32"><path d="M6 24V15M13 24V8M20 24v-7M27 24V11" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg></div>
+      <div><h1>Cloud Billing</h1><span class="status" id="status" role="status"><span class="dot"></span><span id="statusText">Loading…</span></span></div>
+    </div>
+    <div class="seg" role="group" aria-label="Company" id="seg"></div>
+  </div>
+</div>
+
+<main>
+  <section class="card" aria-labelledby="h-sum">
+    <h2 id="h-sum">Summary</h2>
+    <p class="sub">After Google's credits and before tax (GST / VAT). Tap an account to jump to its detail.</p>
+    <div class="totals" id="totals"></div>
+    <div class="acct-list" id="acctList"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-prod" id="prodCard">
+    <div class="acct-head"><h2 id="h-prod">Products</h2><button type="button" class="link-btn" id="prodRefresh">Refresh</button></div>
+    <p class="sub">Switch off what you're not working on. Nothing changes until you confirm, and switching back on restores exactly how it was.</p>
+    <div id="products" class="plist" aria-live="polite"></div>
+    <details class="more" id="testProducts"><summary>Test product (safe to try)</summary><div id="productsTest" class="plist"></div></details>
+  </section>
+
+  <section class="card" aria-labelledby="h-att" id="attCard">
+    <h2 id="h-att">Needs your attention</h2>
+    <p class="sub">Written on 15 October 2026; these notes do not update themselves.</p>
+    <div class="alerts" id="alerts"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-recs" id="recCard">
+    <h2 id="h-recs">Recommendations</h2>
+    <p class="sub">Based on actual usage (CPU, requests, database connections and billing) checked on 15 October 2026. Savings are monthly estimates before tax. Nothing here has been changed for you except items marked Done.</p>
+    <div class="totals" id="recTotals"></div>
+    <div class="rec-filter" role="group" aria-label="Filter recommendations" id="recFilter"></div>
+    <div id="recs"></div>
+  </section>
+
+  <div id="accounts"></div>
+
+  <section class="card" aria-labelledby="h-closed" id="closedCard">
+    <h2 id="h-closed">Closed accounts</h2>
+    <p class="sub">Closed billing accounts on skalaliya@gmail.com. None pays for any project now, so they cost nothing today. Lifetime figures from the Billing console (January 2023 to September 2026), checked 15 October 2026.</p>
+    <div id="closed"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-src">
+    <h2 id="h-src">Data sources</h2>
+    <ul class="sources" id="sources"></ul>
+    <p class="sub">Grey bars come from a snapshot read from the Billing console on 14–15 October. Blue bars come live from each account's BigQuery billing export, refreshed every few hours. A half-grey, half-blue bar combines both because the export started part-way through that month.</p>
+  </section>
+</main>
+
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <div class="sheet-inner">
+    <h3 id="sheetTitle"></h3>
+    <p class="sub" id="sheetSub"></p>
+    <div id="sheetBody"></div>
+    <p class="sheet-err" id="sheetErr" role="alert"></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn" id="sheetCancel">Cancel</button>
+      <button type="button" class="btn primary" id="sheetGo" disabled></button>
+    </div>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* ====== Static knowledge (snapshot 14–15 Oct 2026) ====== */
+const GROUPS = [{id:"biteperk",label:"Biteperk"},{id:"algorythmos",label:"Algorythmos"},{id:"all",label:"All"}];
+const ACCOUNTS = [
+  { id:"biteperk", group:"biteperk", liveFrom:"202610", name:"Biteperk-Main", acct:"01A790-3BE130-F3F172", login:"biteperk@gmail.com", currency:"AUD",
+    status:["bad","Prod billing is disabled"],
+    snapshotRunRate:220, runRateNote:"estimate: VoxTable staging now billed here",
+    snapshot:{
+      "202608":{through:"2026-08-31", svc:{"Cloud Run":104.78,"Cloud SQL":37.39,"Secret Manager":3.22,"Compute Engine":0.53,"Artifact Registry":0.31,"Cloud Storage":0.01}},
+      "202609":{through:"2026-09-30", svc:{"Cloud Run":195.44,"Cloud SQL":112.09,"Compute Engine":31.96,"Secret Manager":16.01,"Artifact Registry":1.11,"Gemini API":0.37,"Cloud Speech API":0.15,"Cloud Storage":0.02},
+                proj:{"bp-voxtable-prod":187.40,"bp-voxtable-stg":136.52,"bp-voxstay-stg":32.11,"bp-shared-artifacts":1.13}},
+      "202610":{through:"2026-10-14", svc:{}, proj:{}}
+    },
+    why:{
+      "Cloud Run":"Prod api and worker each keep one copy running 24/7 with CPU always on (set in Terraform).",
+      "Cloud SQL":"Prod database db-g1-small in high-availability mode, always on.",
+      "Compute Engine":"voxstay-vm (e2-medium, Paris). Stopped now; its disk still costs about A$2.70 a month.",
+      "Secret Manager":"About 210 stored secret versions; old versions are charged too."
+    },
+    actions:[
+      "Billing is now disabled on bp-voxtable-prod, so VoxTable prod is not running. If that is not intended, re-link it to Biteperk-Main (Billing → Account management → My projects).",
+      "VoxTable staging (bp-voxtable-stg) moved here from the closed GBP trial account and now bills Biteperk-Main: about A$220 a month as set up (two always-on services and a high-availability database).",
+      "Projects billed here: bp-platform-stg, bp-shared-artifacts, bp-voxtable-stg, www-biteperk.",
+      "Fix the card: an A$200 threshold charge was declined on 14 September.",
+      "Destroy old secret versions (keep the latest of each) to save a few dollars a month."
+    ]},
+  { id:"trial", group:"biteperk", liveFrom:"202610", name:"My Billing Account", acct:"01E7AE-3373E1-1A1439", login:"biteperk@gmail.com", currency:"GBP", useGross:true,
+    status:["ok","Closed (trial ended 28 Oct)"], closed:true,
+    credit:{left:195.28, asOf:"15 Oct", expires:"28 October 2026"},
+    snapshotRunRate:113, runRateNote:"usage value; billed once the trial ends",
+    snapshot:{ "202610":{through:"2026-10-14", svc:{"Cloud Run":26.29,"Cloud SQL":5.50,"Secret Manager":0.82,"Other":0.01}, proj:{"bp-voxtable-stg":32.62}} },
+    why:{
+      "Cloud Run":"voxtable-stg-api and voxtable-stg-worker, each one copy 24/7 with CPU always on (set in Terraform).",
+      "Cloud SQL":"Staging database db-f1-micro in high-availability mode."
+    },
+    actions:[
+      "Closed: the free trial ended on 28 October and nothing more is charged here. Usage of about £89.51 in October was paid by trial credit.",
+      "bp-voxtable-stg now bills Biteperk-Main instead."
+    ]},
+  { id:"algo", group:"algorythmos", liveFrom:"202610", name:"Algorythmos Pty Ltd", acct:"01FDC8-CD8E58-F91D06", login:"algorythmos.france@gmail.com", currency:"AUD", useGross:true,
+    status:["warn","Credit runs out ~8 Nov"],
+    credit:{left:101.35, original:431.69, asOf:"29 Oct", expires:"14 November 2026"},
+    snapshotRunRate:314, runRateNote:"usage value at October's pace (about A$10 a day)",
+    snapshot:{
+      "202608":{through:"2026-08-31", svc:{"Compute Engine":10.55,"Cloud SQL":7.74,"Networking":2.52}},
+      "202609":{through:"2026-09-30", svc:{"Compute Engine":9.33,"Vertex AI":6.02,"Cloud SQL":5.63,"Cloud Run":5.28,"Cloud Speech API":3.46,"Networking":1.53,"Cloud Storage":0.03,"Artifact Registry":0.03,"Cloud Key Management Service (KMS)":0.01}},
+      "202610":{through:"2026-10-29", svc:{"Compute Engine":111.42,"Cloud Speech API":90.66,"Cloud Run":39.63,"Cloud SQL":28.92,"Vertex AI":16.15,"Networking":11.17,"Artifact Registry":1.32,"Cloud Scheduler":0.35,"Cloud Key Management Service (KMS)":0.09,"Cloud Storage":0.07}, proj:{"algominutes-staging":216.79,"algo-trading-510205":60.18,"algominutes-production":22.06,"algominutes-prod (deleted)":0.75}}
+    },
+    projectsAllTime:{label:"14 Aug – 15 Oct, usage value", rows:{"algominutes-staging":163.04,"algo-trading":20.51}},
+    why:{
+      "Cloud Speech API":"Transcription, almost all in October. Pay per minute of audio.",
+      "Compute Engine":"Virtual machines; jumped from about A$9 a month to A$41 in the first half of October.",
+      "Cloud Run":"8 services in algominutes-staging; they sleep when idle. transcoder keeps CPU on while it works on a recording.",
+      "Vertex AI":"Gemini requests."
+    },
+    actions:[
+      "Free-trial credit: A$101.35 of A$431.69 left (29 Oct). At about A$10 a day it runs out around 8 November, before it expires on 14 November; after that roughly A$300 a month is billed to the card.",
+      "October so far: A$300 (A$217 algominutes-staging, A$60 algo-trading, A$22 algominutes-production), against A$31 for all of September. Biggest items: Compute Engine A$111 and Speech-to-Text A$91.",
+      "Budgets set: algominutes-staging A$50 and A$250 (gross), algominutes-prod A$1,000.",
+      "What this account runs: AlgoMinutes is staging-only on Google Cloud. algominutes-staging holds everything (8 services, database, bastion VM, 5 scheduled jobs); algominutes-prod is empty; the public site algominutes.algorythmos.com is hosted on Vercel. algo-trading-510205 holds trading-lab-host.",
+      "16 October alert email (\"a Cloud Scheduler job failed\"): one meetings-reconcile run hit the meetings service's 1-instance cap at 04:15 UTC; it recovered on the next run. Harmless, see Recommendations."
+    ]},
+  { id:"main", group:"algorythmos", liveFrom:"202607", name:"Main-Billing", acct:"01EB99-B62F0E-268080", login:"skalaliya@gmail.com", currency:"AUD",
+    status:["ok","Paused since 6 Oct"],
+    snapshotRunRate:2.43, runRateNote:"since the 6 October pause",
+    snapshot:{
+      "202605":{through:"2026-05-31", svc:{"Cloud Run":32.20,"Cloud SQL":19.30,"Vertex AI":16.59,"Networking":8.20,"Compute Engine":6.27,"Gemini API":5.58,"Cloud Build":4.29,"Artifact Registry":1.06,"Secret Manager":0.91,"Cloud Speech API":0.50,"Other":0.03}},
+      "202606":{through:"2026-06-30", svc:{"Compute Engine":13.40,"Networking":9.28,"Artifact Registry":1.42,"Cloud SQL":1.26,"Secret Manager":0.08}},
+      "202607":{through:"2026-07-31", svc:{"Compute Engine":14.15,"Networking":9.91,"Cloud SQL":3.14,"Artifact Registry":1.58,"Secret Manager":0.09}},
+      "202608":{through:"2026-08-31", svc:{"Compute Engine":12.38,"Cloud SQL":11.26,"Networking":9.23,"Cloud Speech API":9.15,"Artifact Registry":2.09,"Vertex AI":1.27,"Cloud Run":0.97,"Secret Manager":0.11,"Cloud Storage":0.05}},
+      "202609":{through:"2026-09-30", svc:{"Cloud Run":19.82,"Cloud SQL":11.42,"Compute Engine":10.10,"Networking":7.94,"Cloud Speech API":6.52,"Artifact Registry":2.61,"Vertex AI":0.55,"Firebase Hosting":0.41,"Secret Manager":0.12,"Cloud Storage":0.03}},
+      "202610":{through:"2026-10-13", svc:{"Cloud SQL":2.36,"Cloud Run":1.58,"Networking":1.26,"Compute Engine":0.59,"Artifact Registry":0.42,"Firebase Hosting":0.38}}
+    },
+    why:{
+      "Cloud SQL":"wassup-meeting-pg, stopped on 6 October; only storage is charged now.",
+      "Cloud Run":"transcoder's always-on instance, switched off on 6 October.",
+      "Networking":"Cloud NAT, deleted on 6 October.",
+      "Compute Engine":"The two sql-connector machines, mostly covered by the free tier."
+    },
+    actions:[
+      "Done 6 October: transcoder min instances 0, Cloud NAT deleted, image cleanup rule, database stopped, alert emails snoozed until 5 November.",
+      "To reopen Wassup Meeting: start wassup-meeting-pg and remove the alert snooze.",
+      "If the pause runs past 5 November, extend the snooze or the daily failure emails return."
+    ]}
+];
+const ALERTS = [
+  ["biteperk","bad","VoxTable prod has billing disabled","bp-voxtable-prod is no longer linked to any billing account, so its services are not running. Re-link it to Biteperk-Main if prod should be live."],
+  ["biteperk","warn","VoxTable staging now bills Biteperk-Main (about A$220 a month)","The GBP trial account closed on 28 October and staging moved to Biteperk-Main. Its always-on services now cost real money."],
+  ["algorythmos","warn","Algorythmos moved to algominutes-production (29 Oct)","algominutes-prod was deleted; the billing export and the dashboard sign-in now use algominutes-production. Live figures return as Google fills the new export (about a day); the 15 October snapshot is shown until then."],
+  ["algorythmos","bad","Algorythmos Pty Ltd: only A$101 of credit left, runs out around 8 November","October usage is A$300 so far (about A$10 a day). After the credit, roughly A$300 a month will be billed to the card."],
+  ["algorythmos","warn","16 Oct: \"a Cloud Scheduler job failed\" in algominutes-staging (recovered)","One meetings-reconcile run was refused because the meetings service only allows 1 instance; the next runs succeeded. No cost impact. Raising the limit to 2 stops repeats."],
+  ["all","warn","Card declines on two accounts","Biteperk-Main on 14 September and Main-Billing on 1 October. Both were paid later, but repeated declines lead to suspension."],
+  ["algorythmos","warn","Main-Billing alert emails are snoozed until 5 November","Remove the snooze when Wassup Meeting reopens."]
+];
+/* Recommendations: kind = switch (turn off) | reduce (cheaper setting) | delete (stale, costs nothing) | keep | done.
+   save = monthly saving before tax in `cur`; range shown when min and max differ. */
+const RECS = [
+  {group:"algorythmos", kind:"reduce", cur:"AUD", min:55, max:75, title:"Shrink or stop trading-lab-host", where:"Algorythmos Pty Ltd · algo-trading-510205",
+   evidence:"e2-standard-2 VM (2 CPUs, 8 GB) running 24/7 in us-east1. Average CPU 3.7%, peak 6.2% over the last 14 days.",
+   action:"Resize to e2-small (saves about A$55 a month) or stop it whenever it is not trading (saves up to about A$75). Compute Engine → VM instances → stop → Edit → machine type.",
+   risk:"Anything running on the VM stops while it is stopped. Paid by trial credit until 14 November, then billed."},
+  {group:"algorythmos", kind:"switch", cur:"AUD", min:20, max:25, title:"Stop the staging bastion when not in use", where:"Algorythmos Pty Ltd · algominutes-staging",
+   evidence:"algominutes-staging-bastion (e2-small, Sydney) runs 24/7 at 0.8% average CPU over 14 days. A bastion is only needed while someone connects to the database by hand.",
+   action:"Stop it and start it only when needed. Compute Engine → VM instances → algominutes-staging-bastion → Stop.",
+   risk:"Manual database access needs the VM started first (about a minute)."},
+  {group:"algorythmos", kind:"delete", cur:"AUD", min:2, max:2, title:"Delete the unattached 30 GB disk", where:"Algorythmos Pty Ltd · algo-trading-510205",
+   evidence:"Disk \"trading-lab-host\" (30 GB standard) is attached to nothing; the VM uses a separate balanced disk.",
+   action:"Snapshot it first if unsure, then Compute Engine → Disks → delete.",
+   risk:"Data on the disk is gone after deletion (keep the snapshot if in doubt)."},
+  {group:"algorythmos", kind:"switch", cur:"AUD", min:13, max:15, title:"Pause AlgoMinutes staging when you are not developing", where:"Algorythmos Pty Ltd · algominutes-staging",
+   evidence:"AlgoMinutes only runs in staging (algominutes-prod has nothing deployed). Most staging traffic is automatic: 5 scheduled jobs every 15–60 minutes and 2 uptime checks every 5 minutes. Real outside traffic last week was about 600 api requests, plus 507 transcription jobs (the Speech-to-Text cost). The database (db-f1-micro) runs 24/7 either way.",
+   action:"While nobody is developing: stop algominutes-staging-pg, pause the 5 Cloud Scheduler jobs and the 2 staging uptime checks. The Cloud Run services already sleep on their own. Reverse the same steps to resume.",
+   risk:"Staging is unavailable while paused; if any app or tester uses it as a live backend, check before pausing."},
+  {group:"algorythmos", kind:"reduce", cur:"AUD", min:0, max:0, title:"Give the meetings service a second instance", where:"Algorythmos Pty Ltd · algominutes-staging",
+   evidence:"On 16 October at 04:15 UTC the meetings-reconcile job got \"no available instance\" (HTTP 429) because the meetings service is capped at 1 instance, so the alert email fired. The next runs succeeded and the alert recovered.",
+   action:"Raise max instances on the meetings service from 1 to 2, or give the Cloud Scheduler job a retry. Costs nothing extra while idle.",
+   risk:"None meaningful; it only allows a second copy during overlaps."},
+  {group:"biteperk", kind:"switch", cur:"GBP", min:45, max:107, title:"Let VoxTable staging sleep, or switch it off between tests", where:"My Billing Account · bp-voxtable-stg",
+   evidence:"voxtable-stg-api and voxtable-stg-worker each keep 1 vCPU running 24/7 (set in Terraform), about £86 of the £113 monthly pace.",
+   action:"Staging api: min_instance_count = 0 and cpu_idle = true in the staging Terraform (about £45). Or scale both services to 0 and stop the database between test sessions (about £107).",
+   risk:"Test calls to staging get about 6 seconds of silence after a quiet period; switched off, staging is unavailable until started."},
+  {group:"biteperk", kind:"reduce", cur:"GBP", min:9, max:10, title:"Use a single-zone database for staging", where:"My Billing Account · bp-voxtable-stg",
+   evidence:"voxtable-stg-postgres runs in high-availability mode, which keeps a standby copy in a second zone. Staging does not need that.",
+   action:"Make availability_type a variable in the shared cloud-sql-postgres module (default REGIONAL so prod is unchanged) and set ZONAL for staging.",
+   risk:"If that one zone has an outage, staging's database is down until it recovers."},
+  {group:"biteperk", kind:"delete", cur:"GBP", min:2, max:2, title:"Destroy old secret versions in staging", where:"My Billing Account · bp-voxtable-stg",
+   evidence:"15 secrets hold 86 stored versions; only the newest of each is normally used, but every version is charged.",
+   action:"Secret Manager → each secret → destroy all but the latest version.",
+   risk:"An old version cannot be restored once destroyed."},
+  {group:"biteperk", kind:"keep", cur:"AUD", min:0, max:0, title:"Keep VoxTable prod as it is", where:"Biteperk-Main · bp-voxtable-prod",
+   evidence:"Always-on api and worker and a high-availability database are deliberate for live customers.",
+   action:"No change. Fix the card on this account so prod is not suspended again.",
+   risk:"—"},
+  {group:"algorythmos", kind:"switch", cur:"AUD", min:2, max:2, title:"Delete sql-connector if Wassup Meeting stays closed", where:"Main-Billing · wassup-meeting",
+   evidence:"Wassup Meeting is paused (database stopped since 6 October), but the connector's 2 machines still cost about A$0.08 a day.",
+   action:"VPC network → Serverless VPC access → delete sql-connector. Re-create it (same name, 10.8.0.0/28) before reopening.",
+   risk:"20 services and the db-job reference it; reopening needs the connector back first."},
+  {group:"all", kind:"delete", cur:"AUD", min:0, max:0, title:"Delete projects that have no billing and are not used", where:"10 projects",
+   evidence:"Billing is already switched off on: wassup-pm, wassup (wassup-491505), Abd-ai, wassup-genesis (two projects), vocotable-497209, Vocotable (gen-lang-client-0820143721), wassup-secretary, kraken-493800 and bp-voxstay-stg. They cost nothing but keep old data, keys and access around.",
+   action:"For each one you no longer need: IAM & Admin → Settings → Shut down. Google keeps it recoverable for 30 days.",
+   risk:"Check first: vocotable-497209 still holds core-central-vm, and bp-voxstay-stg holds voxstay-vm."},
+  {group:"algorythmos", kind:"keep", cur:"AUD", min:0, max:0, title:"Closed billing accounts need nothing", where:"7 closed accounts on skalaliya@gmail.com",
+   evidence:"My Billing Account and My Billing Account 1 were never used; the other five are closed with nothing owed.",
+   action:"Nothing to do. Google does not allow billing accounts to be deleted; closed is their final state and they cost nothing.",
+   risk:"—"},
+  {group:"algorythmos", kind:"done", cur:"AUD", min:0, max:0, title:"Done on 6 October (Main-Billing)", where:"Main-Billing · wassup-meeting",
+   evidence:"transcoder min instances set to 0, Cloud NAT deleted, image cleanup rule added, database stopped.",
+   action:"Saved about A$57 a month compared with September.",
+   risk:"—"}
+];
+let REC_FILTER="all";
+const KIND_LABEL={switch:"Switch off",reduce:"Make cheaper",delete:"Delete (stale)",keep:"Keep",done:"Done"};
+function renderRecs(){
+  const recs=RECS.filter(r=>GROUP==="all"||r.group===GROUP||r.group==="all");
+  // totals of possible savings per currency (switch/reduce/delete only)
+  const t={};
+  for(const r of recs){ if(!["switch","reduce","delete"].includes(r.kind)) continue; const x=t[r.cur]??={min:0,max:0}; x.min+=r.min; x.max+=r.max; }
+  const T=$("recTotals"); T.replaceChildren();
+  for(const [cur,x] of Object.entries(t)){ if(!x.max) continue; const d=el("div","tile"); d.append(el("b","num",(x.min===x.max?"":money(cur,x.min).replace(/\.00$/,"")+"–")+money(cur,x.max).replace(/\.00$/,"")), el("span",null,"possible saving per month ("+cur+")")); T.append(d); }
+  const F=$("recFilter"); F.replaceChildren();
+  for(const k of ["all","switch","reduce","delete","keep","done"]){
+    const n = k==="all"? recs.length : recs.filter(r=>r.kind===k).length; if(!n && k!=="all") continue;
+    const b=el("button",null,(k==="all"?"All":KIND_LABEL[k])+" ("+n+")"); b.type="button"; b.setAttribute("aria-pressed",String(REC_FILTER===k));
+    b.addEventListener("click",()=>{REC_FILTER=k; renderRecs();}); F.append(b);
+  }
+  const box=$("recs"); box.replaceChildren();
+  const order={switch:0,reduce:0,delete:0,keep:1,done:2};   // biggest saving first, then keep, then done
+  for(const r of recs.filter(r=>REC_FILTER==="all"||r.kind===REC_FILTER).sort((a,b)=>(order[a.kind]-order[b.kind])||(b.max-a.max))){
+    const c=el("div","rec"); const top=el("div","rec-top");
+    top.append(el("span","rec-title",r.title));
+    if(r.max) top.append(el("span","rec-save num","save "+(r.min===r.max?"":money(r.cur,r.min).replace(/\.00$/,"")+"–")+money(r.cur,r.max).replace(/\.00$/,"")+"/mo"));
+    const meta=el("div","rec-meta"); meta.append(el("span","tag "+r.kind,KIND_LABEL[r.kind]), el("span","tag",r.where));
+    const dl=el("dl"); for(const [k,v] of [["Why",r.evidence],["What to do",r.action],["Watch out",r.risk]]) if(v && v!=="—") dl.append(el("dt",null,k), el("dd",null,v));
+    c.append(top, meta, dl); box.append(c);
+  }
+}
+
+const CLOSED = [
+  {name:"Firebase Payment", acct:"0118FD-3C734C-92AF81", cur:"AUD", projects:"wassup-meeting", usage:44.66, credits:-2.03, adjustments:-39.94, tax:0.27, total:2.96},
+  {name:"Firebase Payment", acct:"019596-EC2785-29DA02", cur:"AUD", projects:"wassup-pm", usage:52.62, credits:-2.19, adjustments:-11.55, tax:3.88, total:42.76},
+  {name:"My Billing Account 2", acct:"013093-19E0AE-BFF9EB", cur:"AUD", projects:"wassup (wassup-491505), Abd-ai", usage:31.14, credits:-6.82, adjustments:0, tax:2.43, total:26.75},
+  {name:"Algorythmos", acct:"012C04-A43AFE-DAD069", cur:"AUD", projects:"botany (botany-486721)", usage:28.20, credits:-7.01, adjustments:0, tax:2.12, total:23.31},
+  {name:"Algorythmos_1", acct:"01F6D4-D96E25-F99E75", cur:"EUR", projects:"Algorythmos Prod (algorythmos-20250920-201159)", usage:10.28, credits:-5.25, adjustments:0, tax:1.01, total:6.04},
+  {name:"My Billing Account", acct:"01916C-268214-4B88C0", cur:"AUD", projects:"none", usage:0, credits:0, adjustments:0, tax:0, total:0},
+  {name:"My Billing Account 1", acct:"01E6A7-5AA8A5-CE082C", cur:"AUD", projects:"none", usage:0, credits:0, adjustments:0, tax:0, total:0}
+];
+const COLORS = ["#2f6fde","#c2571a","#7a52c7","#0e8a7d","#8a7300","#b8336a","#4b7a2b","#767b88"];
+const MONTHS_SHOWN = 6;
+
+/* ====== helpers ====== */
+const $ = id => document.getElementById(id);
+const el = (t,c,x) => { const e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; };
+const sym = cur => ({AUD:"A$",GBP:"£",USD:"US$",EUR:"€"}[cur] || cur+" ");
+const money = (cur,n) => (n<-0.004?"−":"")+sym(cur)+Math.abs(n).toLocaleString("en-AU",{minimumFractionDigits:2,maximumFractionDigits:2});
+const sum = o => Object.values(o||{}).reduce((a,b)=>a+b,0);
+const r2 = n => Math.round(n*100)/100;
+const monthLabel = m => new Date(Date.UTC(+m.slice(0,4), +m.slice(4)-1, 1)).toLocaleString("en-AU",{month:"short",timeZone:"UTC"});
+const monthLong = m => new Date(Date.UTC(+m.slice(0,4), +m.slice(4)-1, 1)).toLocaleString("en-AU",{month:"long",year:"numeric",timeZone:"UTC"});
+function lastMonths(n){ const out=[]; const d=new Date(); d.setUTCDate(1); for(let i=0;i<n;i++){ out.unshift(d.getUTCFullYear()+String(d.getUTCMonth()+1).padStart(2,"0")); d.setUTCMonth(d.getUTCMonth()-1);} return out; }
+function addInto(a,b){ const o={...a}; for(const [k,v] of Object.entries(b||{})) o[k]=r2((o[k]||0)+v); return o; }
+const store = { get(k){ try{return localStorage.getItem(k);}catch(e){return null;} }, set(k,v){ try{localStorage.setItem(k,v);}catch(e){} } };
+
+/* Combine live export data with the snapshot, month by month.
+   Before an account's first complete export month the snapshot wins; if the export started
+   after the snapshot's last day, both are added; otherwise live wins. Credit accounts show usage value. */
+function merge(acc, live){
+  const months={}, svcKey=acc.useGross?"monthsGross":"months", projKey=acc.useGross?"projectsGross":"projects";
+  for(const m of lastMonths(MONTHS_SHOWN)){
+    const s=acc.snapshot[m], start=live?.monthStart?.[m], end=live?.monthEnd?.[m];
+    // Keep the snapshot before the export's first complete month, and while the export
+    // (which Google back-fills over several days) has not yet reached the snapshot's last day.
+    const behind = s && end && end < s.through && (!start || start <= s.through);
+    const L = ((m < acc.liveFrom && s) || behind) ? null : live?.[svcKey]?.[m];
+    const P = live?.[projKey]?.[m];
+    if(L){
+      const coversSnapshot = !s || !start || start <= m.slice(0,4)+"-"+m.slice(4)+"-01" || start <= s.through;
+      months[m] = coversSnapshot ? {svc:L, proj:P||{}, src:"live"}
+        : {svc:addInto(s.svc,L), proj:addInto(s.proj,P), src:"mixed", note:"console snapshot to "+s.through+" plus live export from "+start};
+    } else if(s) months[m]={svc:s.svc, proj:s.proj||null, src:"snap", note:"console snapshot to "+s.through+(behind?"; live export still catching up (has data to "+end+")":"")};
+    else months[m]={svc:{}, proj:null, src:live?"live":"none"};
+  }
+  return months;
+}
+// Google back-fills a new export over several days. Until it reaches recent days, its daily
+// figures are weeks old, so they must not drive the monthly pace, the daily chart or "Live".
+function latestDay(live){ const d=Object.keys(live?.daily||{}).sort(); return d.length? d.at(-1) : null; }
+function isCurrent(live){ const d=latestDay(live); return !!d && d >= new Date(Date.now()-3*864e5).toISOString().slice(0,10); }
+function runRate(acc, live){
+  if(acc.closed) return {value:0, src:"snap", note:"account closed"};
+  if(!isCurrent(live)) return {value:acc.snapshotRunRate, src:"snap", note:acc.runRateNote};
+  const days=Object.entries((acc.useGross?live?.dailyGross:live?.daily)||{}).sort((a,b)=>a[0]<b[0]?-1:1);
+  const cutoff=new Date(Date.now()-2*864e5).toISOString().slice(0,10);   // the last two days are still filling in
+  const full=days.filter(([d])=>d<=cutoff).slice(-7);
+  if(full.length>=3) return {value:sum(Object.fromEntries(full))/full.length*30.4, src:"live", note:"last "+full.length+" days"+(acc.useGross?", usage value":"")};
+  return {value:acc.snapshotRunRate, src:"snap", note:acc.runRateNote};
+}
+
+/* ====== state ====== */
+let LIVE=null;
+let GROUP = (location.hash.slice(1) && GROUPS.some(g=>g.id===location.hash.slice(1))) ? location.hash.slice(1) : (store.get("group") || "all");
+const inGroup = a => GROUP==="all" || a.group===GROUP;
+
+function renderSeg(){
+  const s=$("seg"); s.replaceChildren();
+  for(const g of GROUPS){
+    const b=el("button",null,g.label); b.type="button"; b.setAttribute("aria-pressed",String(g.id===GROUP));
+    b.addEventListener("click",()=>{ GROUP=g.id; store.set("group",g.id); history.replaceState(null,"","#"+g.id); render(); });
+    s.append(b);
+  }
+}
+
+/* ====== render ====== */
+function render(){
+  renderSeg();
+  const thisM=lastMonths(1)[0], prevM=lastMonths(2)[0];
+  const accs = ACCOUNTS.filter(inGroup);
+  const computed = accs.map(acc=>{
+    const live = LIVE?.accounts?.[acc.id]?.ok ? LIVE.accounts[acc.id] : null;
+    return {acc, live, cur: live?.currency || acc.currency, months: merge(acc, live), rr: runRate(acc, live)};
+  });
+
+  // totals per currency (billed = after credits; credit accounts bill 0 while credit lasts)
+  const tot={};
+  for(const c of computed){
+    if(c.acc.closed) continue;
+    const t = tot[c.cur] ??= {now:0, prev:0, rate:0, credit:0};
+    const billedNow = c.acc.useGross ? 0 : sum(c.months[thisM]?.svc), billedPrev = c.acc.useGross ? 0 : sum(c.months[prevM]?.svc);
+    t.now+=billedNow; t.prev+=billedPrev; t.rate+=c.rr.value; if(c.acc.credit && !c.acc.closed) t.credit+=c.acc.credit.left;
+  }
+  const T=$("totals"); T.replaceChildren();
+  const tile=(b,s)=>{const d=el("div","tile"); d.append(el("b","num",b), el("span",null,s)); return d;};
+  for(const [cur,t] of Object.entries(tot)){
+    T.append(tile(money(cur,t.now), "billed "+monthLabel(thisM)+" so far ("+cur+")"));
+    T.append(tile(money(cur,t.prev), "billed "+monthLabel(prevM)+" ("+cur+")"));
+    T.append(tile("≈ "+money(cur,t.rate), "per month at current pace ("+cur+")"));
+    if(t.credit) T.append(tile(money(cur,t.credit), "free-trial credit left ("+cur+")"));
+  }
+
+  const L=$("acctList"); L.replaceChildren();
+  for(const c of computed){
+    const a=el("a","acct-row"); a.href="#acct-"+c.acc.id;
+    a.addEventListener("click",e=>{ e.preventDefault(); document.getElementById("acct-"+c.acc.id)?.scrollIntoView({behavior:"smooth",block:"start"}); });
+    const left=el("div"); left.append(el("div","grp",GROUPS.find(g=>g.id===c.acc.group).label), el("div","nm",c.acc.name));
+    const figs=el("div","figs");
+    const f=(b,s)=>{const d=el("div"); d.append(el("b","num",b), el("span",null,s)); return d;};
+    const nowV=sum(c.months[thisM]?.svc), prevV=sum(c.months[prevM]?.svc);
+    figs.append(f(money(c.cur,nowV), monthLabel(thisM)+" so far"+(c.acc.useGross?" (credit)":"")), f(money(c.cur,prevV), monthLabel(prevM)+(c.acc.useGross?" (credit)":"")), f("≈ "+money(c.cur,c.rr.value), "per month"));
+    a.append(left, el("span","pill "+c.acc.status[0], c.acc.status[1]), figs);
+    L.append(a);
+  }
+
+  // alerts
+  const al=ALERTS.filter(x=>GROUP==="all"||x[0]===GROUP||x[0]==="all");
+  $("alerts").replaceChildren(...al.map(([,lvl,t,b])=>{ const d=el("div","alert "+lvl); d.append(el("b",null,t), el("span",null,b)); return d; }));
+  $("attCard").classList.toggle("hidden", !al.length);
+
+  // detail sections
+  const box=$("accounts"); box.replaceChildren();
+  for(const c of computed) box.append(detail(c, thisM));
+
+  // sources + status
+  const src=$("sources"); src.replaceChildren(); let liveCount=0;
+  for(const acc of ACCOUNTS){
+    const a=LIVE?.accounts?.[acc.id]; const li=el("li");
+    if(a?.ok && isCurrent(a)){ liveCount++; li.append(el("b",null,acc.name+": live"), document.createTextNode(" · usage data up to "+latestDay(a))); }
+    else if(a?.ok){ li.append(el("b",null,acc.name+": connected, catching up"), document.createTextNode(" · Google is still loading history (data up to "+(latestDay(a)||"none yet")+"); the 15 October snapshot is shown until it reaches recent days.")); }
+    else li.append(el("b",null,acc.name+": snapshot"), document.createTextNode(" · "+(a?.error ? "live data not available yet: "+a.error.slice(0,180) : (LIVE?.error || "live data not loaded"))));
+    src.append(li);
+  }
+  const extra=el("li"); extra.append(el("b",null,"Coverage: "), document.createTextNode("every open billing account on skalaliya@gmail.com, biteperk@gmail.com, algorythmos.france@gmail.com and gcp-admin@algorythmos.com, plus the seven closed accounts above (snapshot only, as they no longer change).")); src.append(extra);
+  renderClosed();
+  renderRecs();
+  if(typeof renderProducts==="function") renderProducts();
+  const st=$("status"); st.className="status "+(liveCount===ACCOUNTS.length?"live":liveCount?"":"err");
+  $("statusText").textContent = !LIVE ? "Loading…" : liveCount===ACCOUNTS.length ? "Live · "+new Date(LIVE.generatedAt).toLocaleString("en-AU",{dateStyle:"medium",timeStyle:"short"})
+    : liveCount+" of "+ACCOUNTS.length+" accounts live · others catching up (snapshot shown)";
+}
+
+function renderClosed(){
+  const show = GROUP!=="biteperk";
+  $("closedCard").classList.toggle("hidden", !show);
+  if(!show) return;
+  const box=$("closed"); box.replaceChildren();
+  const totals={};
+  for(const c of CLOSED){
+    totals[c.cur]=(totals[c.cur]||0)+c.total;
+    const r=el("div","acct-row"); const left=el("div");
+    left.append(el("div","grp","Closed · "+c.acct), el("div","nm",c.name), el("div","meta","Projects: "+c.projects));
+    const figs=el("div","figs");
+    const f=(b,t)=>{const d=el("div"); d.append(el("b","num",b), el("span",null,t)); return d;};
+    figs.append(f(money(c.cur,c.usage),"usage, lifetime"), f(money(c.cur,c.credits+c.adjustments),"credits and adjustments"), f(money(c.cur,c.total),"billed incl. tax"));
+    r.append(left, el("span","pill ok", c.total? "Closed" : "Closed · never used"), figs);
+    box.append(r);
+  }
+  box.append(el("p","sub","Total ever billed by closed accounts: "+Object.entries(totals).map(([cur,v])=>money(cur,r2(v))).join(" and ")+" (including tax)."));
+}
+
+const SELECTED={};
+function detail(c, thisM){
+  const {acc, live, cur, months, rr} = c;
+  const sec=el("section","card"); sec.id="acct-"+acc.id; sec.style.scrollMarginTop="90px";
+  const head=el("div","acct-head"); const hw=el("div"); const h=el("h2",null,acc.name);
+  hw.append(h, el("div","meta",acc.acct+" · "+acc.login+" · "+cur)); head.append(hw, el("span","pill "+acc.status[0], acc.status[1])); sec.append(head);
+
+  if(acc.credit){
+    const cr=el("div","credit");
+    cr.append(el("div",null,"Free-trial credit left: "), );
+    cr.firstChild.append(el("b","num",money(cur,acc.credit.left)));
+    if(acc.credit.original){ const m=el("div","meter"); const f=el("div"); f.style.width=(acc.credit.left/acc.credit.original*100)+"%"; m.append(f); cr.append(m); }
+    cr.append(el("p","sub","As of "+acc.credit.asOf+(acc.credit.original?" (of "+money(cur,acc.credit.original)+")":"")+". Expires "+acc.credit.expires+". The amounts below are usage value; Google's credit pays them, so nothing is billed until it runs out."));
+    sec.append(cr);
+  }
+
+  const body=el("div"); sec.append(body);
+  SELECTED[acc.id] ??= Object.keys(months).filter(m=>months[m].src!=="none").pop() || thisM;
+  const draw=()=>{
+    const selected=SELECTED[acc.id];
+    body.replaceChildren();
+    body.append(el("h3",null,"Monthly"+(acc.useGross?" usage value":"")));
+    const ch=el("div","chart"); const max=Math.max(1,...Object.values(months).map(x=>sum(x.svc)));
+    for(const [m,x] of Object.entries(months)){
+      const v=sum(x.svc); const col=el("button","col"); col.type="button"; col.setAttribute("aria-pressed",String(m===selected));
+      col.setAttribute("aria-label",monthLong(m)+": "+money(cur,v)+(x.note?" ("+x.note+")":""));
+      col.addEventListener("click",()=>{SELECTED[acc.id]=m; draw();});
+      const b=el("div","bar"+(x.src==="snap"?" snap":x.src==="mixed"?" mixed":"")); b.style.height=Math.max(2,v/max*130)+"px";
+      const tot=el("div","tot num"); if(x.src==="none") tot.textContent="–"; else tot.append(el("span","full",money(cur,v)), el("span","short",sym(cur)+Math.round(v).toLocaleString("en-AU")));
+      col.append(tot, b, el("div","lab",monthLabel(m))); ch.append(col);
+    }
+    body.append(ch);
+    const lg=el("div","legend"); [["var(--accent)","live"],["var(--snap)","snapshot"]].forEach(([c2,t])=>{ const s=el("span"); const sw=el("span","sw"); sw.style.background=c2; s.append(sw,t); lg.append(s); });
+    lg.append(el("span",null,"Tap a month to see its detail")); body.append(lg);
+
+    const kv=el("div","kv"); kv.style.marginTop="12px";
+    const kvs=[[monthLong(selected), money(cur,sum(months[selected].svc))],["Monthly pace ("+rr.note+")","≈ "+money(cur,rr.value)]];
+    if(months[selected].note) kvs.push(["Source", months[selected].note]);
+    for(const [k,v] of kvs){ kv.append(el("span","sub",k), el("span","num",v)); } body.append(kv);
+
+    const dsrc = isCurrent(live) ? (acc.useGross ? live?.dailyGross : live?.daily) : null;
+    if(dsrc && Object.keys(dsrc).length){
+      body.append(el("h3",null,"Daily, last 40 days"));
+      const days=Object.entries(dsrc).sort((a,b)=>a[0]<b[0]?-1:1); const dmax=Math.max(0.01,...days.map(d=>d[1]));
+      const sp=el("div","spark"); sp.setAttribute("role","img"); sp.setAttribute("aria-label","Daily cost "+days[0][0]+" to "+days.at(-1)[0]);
+      for(const [d,v] of days){ const bar=el("div"); bar.style.height=Math.max(1,v/dmax*64)+"px"; bar.title=d+": "+money(cur,v); sp.append(bar); }
+      body.append(sp);
+    }
+
+    const two=el("div","two"), lft=el("div"), rgt=el("div"); two.append(lft,rgt); body.append(two);
+    lft.append(el("h3",null,"By service · "+monthLabel(selected)));
+    const rows=Object.entries(months[selected].svc).filter(([,v])=>Math.abs(v)>=0.005).sort((a,b)=>b[1]-a[1]);
+    if(!rows.length) lft.append(el("p","sub","No charges recorded."));
+    const smax=Math.max(...rows.map(r=>r[1]),0.01), tt=sum(months[selected].svc)||1;
+    rows.forEach(([name,v],i)=>{
+      const r=el("div","row"); const amt=el("span","num",money(cur,v)+" · "+Math.round(v/tt*100)+"%"); amt.style.fontWeight="600";
+      const t=el("div","track"), f=el("div","fill"); f.style.width=Math.max(1,v/smax*100)+"%"; f.style.background=COLORS[i%COLORS.length]; t.append(f);
+      r.append(el("span","name",name), amt, t); if(acc.why[name]) r.append(el("div","why",acc.why[name])); lft.append(r);
+    });
+    const proj = months[selected].proj && Object.keys(months[selected].proj).length ? {label:"By project · "+monthLabel(selected), rows:months[selected].proj} : acc.projectsAllTime ? {label:"By project · "+acc.projectsAllTime.label, rows:acc.projectsAllTime.rows} : null;
+    rgt.append(el("h3",null,proj?proj.label:"By project"));
+    if(proj){ const k2=el("div","kv"); for(const [p,v] of Object.entries(proj.rows).sort((a,b)=>b[1]-a[1])) k2.append(el("span",null,p), el("span","num",money(cur,v))); rgt.append(k2); }
+    else rgt.append(el("p","sub","No project split for this month."));
+
+    const more=el("details","more"); more.append(el("summary",null,"Next steps"));
+    const ul=el("ul","acts"); for(const a of acc.actions) ul.append(el("li",null,a)); more.append(ul);
+    if(store.get("open-"+acc.id)==="1") more.open=true;
+    more.addEventListener("toggle",()=>store.set("open-"+acc.id, more.open?"1":"0"));
+    body.append(more);
+  };
+  draw();
+  return sec;
+}
+
+window.addEventListener("hashchange",()=>{ const h=location.hash.slice(1); if(GROUPS.some(g=>g.id===h)){ GROUP=h; store.set("group",h); render(); } });
+/* ====== Products: on/off switch ====== */
+let PSTATE=null, PERR=null, POLL=null, PBUSY=false;
+const ACTIVE=s=>s==="pausing"||s==="resuming";
+const STATE_UI={
+  on:["on","● On"], off:["off","○ Off"], partial:["warn","◐ Partly off"], pausing:["busy","◐ Pausing…"], resuming:["busy","◐ Resuming…"],
+  stuck:["bad","⚠ Stuck"], drift:["warn","⚠ Off, but something is running again"]
+};
+const fmtDate=iso=>new Date(iso).toLocaleString("en-AU",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),4000); }
+
+async function api(body){
+  const r=await fetch("/api/switch",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({error:"Unexpected response ("+r.status+")"}));
+  if(!r.ok) throw new Error(j.error||("HTTP "+r.status));
+  return j;
+}
+async function loadProducts(){
+  if(PBUSY) return; PBUSY=true;
+  const before=PSTATE;
+  try{
+    // Advance any run in progress first, so progress keeps moving while the page is open.
+    for(const p of (PSTATE?.products||[])) if(p.kind==="switch" && ACTIVE(p.state)) await api({product:p.id,action:"tick"}).catch(()=>{});
+    const r=await fetch("/api/switch",{credentials:"same-origin"});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    PSTATE=await r.json(); PERR=null;
+    for(const p of PSTATE.products){
+      const old=before?.products?.find(x=>x.id===p.id);
+      if(old && ACTIVE(old.state) && !ACTIVE(p.state)) toast(p.name+(p.state==="off"?" is off":p.state==="on"?" is back on":" finished with problems — see its card"));
+    }
+  }catch(e){ PERR=e.message; }
+  PBUSY=false; renderProducts(); schedulePoll();
+}
+function schedulePoll(){
+  clearTimeout(POLL);
+  if(document.hidden) return;
+  const active=(PSTATE?.products||[]).some(p=>ACTIVE(p.state));
+  POLL=setTimeout(loadProducts, active?5000:60000);
+}
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) loadProducts(); else clearTimeout(POLL); });
+
+function renderProducts(){
+  const box=$("products"), test=$("productsTest"); box.replaceChildren(); test.replaceChildren();
+  $("prodCard").classList.toggle("hidden", false);
+  if(!PSTATE && !PERR){ for(let i=0;i<3;i++){ const c=el("div","pcard"); c.append(el("div","skel"),el("div","skel"),el("div","skel")); box.append(c);} return; }
+  if(PERR && !PSTATE){ const m=el("div","pmsg warn"); m.append(el("div",null,"Can't check product status right now ("+PERR+")."));
+    const b=el("button","btn",null); b.textContent="Try again"; b.type="button"; b.onclick=loadProducts; const rb=el("div","row-btns"); rb.append(b); m.append(rb); box.append(m); return; }
+  const list=PSTATE.products.filter(p=>p.group==="test" ? false : (GROUP==="all"||p.group===GROUP));
+  for(const p of list) box.append(productCard(p));
+  const tests=PSTATE.products.filter(p=>p.group==="test");
+  $("testProducts").classList.toggle("hidden", GROUP!=="all" || !tests.length);
+  for(const p of tests) test.append(productCard(p));
+}
+
+function productCard(p){
+  const c=el("div","pcard");
+  const head=el("div","phead"), left=el("div");
+  left.append(el("div","pmeta",(GROUPS.find(g=>g.id===p.group)?.label||"Test")+" · "+p.project), el("h3",null,p.name));
+  const tg=el("button","toggle"); tg.type="button"; tg.setAttribute("role","switch");
+  const tr=el("span","track2"); tr.append(el("span","knob")); tg.append(tr);
+  head.append(left,tg); c.append(head);
+
+  if(p.kind!=="switch"){
+    tg.disabled=true; tg.setAttribute("aria-checked", p.kind==="locked"?"true":"false");
+    tg.setAttribute("aria-label", p.name+": no switch");
+    const chip = p.kind==="locked" ? el("span","chip2 on","🔒 Locked") : p.kind==="coming" ? el("span","chip2","Coming soon") : el("span","chip2 warn","⚙ Setup needed");
+    c.append(chip, el("p","sub",p.reason||p.error||""));
+    if(p.saving?.perMonth) c.append(el("p","pmoney","Will save about "+money(p.saving.cur,p.saving.perMonth).replace(/\.00$/,"")+" a month while off"));
+    return c;
+  }
+  const [cls,label]=STATE_UI[p.state]||["","?"];
+  const checked = p.state==="on"||p.state==="resuming" ? "true" : (p.state==="partial"||p.state==="drift"||p.state==="stuck") ? "mixed" : "false";
+  tg.setAttribute("aria-checked",checked);
+  tg.setAttribute("aria-label", p.name+" is "+label.replace(/^[^A-Za-z]+/,"")+". "+(checked==="true"?"Pause it":"Turn it on"));
+  tg.disabled = ACTIVE(p.state) || p.state==="stuck";
+  tg.onclick=()=>openSheet(p, checked==="true" ? "pause" : "resume");
+  let chipText=label;
+  if(p.state==="off" && p.pausedAt) chipText+=" since "+fmtDate(p.pausedAt);
+  if(ACTIVE(p.state) && p.run){ const n=p.run.steps.length, d=p.run.steps.filter(s=>["done","skipped"].includes(s.status)).length; chipText+=" step "+Math.min(d+1,n)+" of "+n; }
+  c.append(el("span","chip2 "+cls,chipText));
+
+  if(p.saving) c.append(el("p","pmoney", (p.saving.perMonth? "Saves about "+money(p.saving.cur,p.saving.perMonth).replace(/\.00$/,"")+" a month while off · ":"")+"still charged when off: "+p.saving.stillCharged));
+  if(p.realUsers) c.append(el("p","pmoney", p.outsideRequests24h!=null ? "Outside requests in the last 24 h: "+p.outsideRequests24h.toLocaleString("en-AU") : "Outside-request counter started 16 Oct; no requests recorded yet."));
+  if(p.alwaysOn?.length) c.append(el("div","pmsg warn","Always-on Cloud Run service(s): "+p.alwaysOn.join(", ")+". These charge even while the product is off."));
+
+  // progress or problems
+  if(p.run && (ACTIVE(p.state)||p.state==="partial"||p.state==="stuck")){
+    const ul=el("ul","steps");
+    for(const s of p.run.steps){
+      const ic={done:"✓",skipped:"–",failed:"✗",blocked:"⏸",running:"⏳",verifying:"⏳",claimed:"⏳",pending:"○"}[s.status]||"○";
+      const li=el("li"); li.append(el("span","ic",ic), el("span",null,s.label+(s.status==="running"&&s.type==="sql"?" (usually 2–4 min)":"")));
+      const note=s.error||s.note; if(note) li.append(el("span","nt",note));
+      ul.append(li);
+    }
+    c.append(ul);
+    if(ACTIVE(p.state)) c.append(el("p","sub","You can close this page; it keeps going."));
+  }
+  const msgBtns=[];
+  const failedRun = p.state==="partial" && p.run && p.run.steps.some(s=>s.status==="failed"||s.status==="blocked");
+  if(failedRun){ msgBtns.push(["Retry","btn primary",()=>act(p,"retry")]); msgBtns.push([p.run.action==="pause"?"Turn everything back on":"Pause again","btn",()=>openSheet(p,p.run.action==="pause"?"resume":"pause")]); }
+  else if(p.state==="partial"){ msgBtns.push(["Switch the rest off","btn primary",()=>openSheet(p,"pause")]); msgBtns.push(["Turn everything on","btn",()=>openSheet(p,"resume")]); }
+  if(p.state==="stuck"){ msgBtns.push(["Continue","btn primary",()=>act(p,"tick")]); msgBtns.push(["Reset","btn",()=>act(p,"reset")]); }
+  if(p.state==="drift"){ msgBtns.push(["Pause again","btn primary",()=>openSheet(p,"pause")]); }
+  if(msgBtns.length){
+    const m=el("div","pmsg "+(p.state==="stuck"?"bad":"warn"));
+    m.append(el("div",null, p.state==="partial" ? (failedRun ? "Some steps didn't finish. Everything else is "+(p.run.action==="pause"?"off":"on")+"." :
+                                 "Mixed: "+p.resources.filter(r=>r.state==="off").map(r=>r.label).join(", ")+" "+(p.resources.filter(r=>r.state==="off").length>1?"are":"is")+" off; the rest is on. (Changed outside the dashboard.)") :
+                               p.state==="stuck" ? "No progress for 30 minutes. Continue to try again, or Reset to start fresh." :
+                               "Off, but these are running again: "+p.drift.join(", ")+"."));
+    const rb=el("div","row-btns"); for(const [t,k,f] of msgBtns){ const b=el("button",k,t); b.type="button"; b.onclick=f; rb.append(b); }
+    const a=el("a","link-btn","Open in Google Cloud"); a.href="https://console.cloud.google.com/home/dashboard?project="+encodeURIComponent(p.project); a.target="_blank"; a.rel="noopener"; rb.append(a);
+    m.append(rb); c.append(m);
+  }
+
+  // what's included
+  const det=el("details","more"); det.append(el("summary",null,"What's included ("+p.resources.length+")"));
+  const ul=el("ul","res-list");
+  for(const r of p.resources){ const li=el("li"); li.append(el("span",null,r.label+(r.detail?.ip?" · IP "+r.detail.ip:"")), el("span","st",r.state==="on"?"On":r.state==="off"?"Off":r.state==="busy"?"Changing…":r.state==="none"?"n/a":r.state==="error"?"Can't read":"Check")); ul.append(li); }
+  det.append(ul); c.append(det);
+
+  const foot=el("div","pfoot");
+  if(p.state==="off" || p.state==="drift") foot.append(el("span",null, p.resumeAt? "Turns back on automatically "+new Date(p.resumeAt).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"})+", at the 10:00 AEDT daily check" : "Until you turn it back on"));
+  const hb=el("button","link-btn","History"); hb.type="button"; hb.onclick=()=>openHistory(p); foot.append(hb);
+  c.append(foot);
+  return c;
+}
+
+async function act(p, action){
+  try{ await api({product:p.id, action}); toast(action==="retry"?"Retrying…":action==="reset"?"Reset done":"Continuing…"); }
+  catch(e){ toast(e.message); }
+  loadProducts();
+}
+
+/* ---- confirmation sheet ---- */
+const sheet=$("sheet");
+$("sheetCancel").onclick=()=>sheet.close();
+sheet.addEventListener("click",e=>{ if(e.target===sheet) sheet.close(); });
+async function openSheet(p, action){
+  const isPause=action==="pause";
+  $("sheetTitle").textContent=(isPause?"Pause ":"Turn on ")+p.name+"?";
+  $("sheetSub").textContent= isPause ? (p.saving?.perMonth? "Saves about "+money(p.saving.cur,p.saving.perMonth).replace(/\.00$/,"")+" a month while off." : "") : "Restores it exactly as it was before the pause.";
+  $("sheetErr").textContent="";
+  const go=$("sheetGo"); go.textContent=(isPause?"Pause ":"Turn on ")+p.name; go.className="btn "+(isPause?"danger":"go"); go.disabled=true;
+  const body=$("sheetBody"); body.replaceChildren(el("div","skel"),el("div","skel"));
+  if(!sheet.open) sheet.showModal();
+  let pv;
+  try{ pv=await api({product:p.id, action:"preview", for:action}); }
+  catch(e){ body.replaceChildren(); $("sheetErr").textContent="Can't check what's running: "+e.message; return; }
+  body.replaceChildren();
+  const changes=pv.steps.filter(s=>s.willChange), kept=pv.steps.filter(s=>s.keptOff), already=pv.steps.filter(s=>!s.willChange&&!s.keptOff);
+  const sec=(title,items)=>{ const d=el("div","sheet-sec"); d.append(el("h4",null,title)); const u=el("ul","res-list"); for(const t of items) u.append(el("li",null,t)); d.append(u); return d; };
+  if(changes.length) body.append(sec(isPause?"Will stop":"Will start",changes.map(s=>s.label)));
+  else body.append(el("p","sub","Everything is already "+(isPause?"off":"on")+"."));
+  if(already.length) body.append(sec("Already "+(isPause?"off":"on")+" (left as is)",already.map(s=>s.label)));
+  let includeBox=null;
+  if(!isPause && kept.length){
+    const d=sec("Was already off before the pause, so it stays off",kept.map(s=>s.label));
+    const lab=el("label"); includeBox=el("input"); includeBox.type="checkbox"; lab.append(includeBox, document.createTextNode("Turn these on too")); d.append(lab); body.append(d);
+  }
+  if(!isPause && !pv.hasRecord) body.append(el("div","pmsg warn","There's no record of how it was before (it was paused outside the dashboard), so everything listed will be turned on."));
+  if(isPause && p.saving?.stillCharged) body.append(sec("Still charged while off",[p.saving.stillCharged]));
+  if(isPause && pv.warnings?.length){ const w=el("div","sheet-sec"); w.append(el("h4",null,"Before you pause")); for(const t of pv.warnings) w.append(el("div","pmsg warn",t)); body.append(w); }
+  let getResumeAt=()=>null;
+  if(isPause){
+    const d=el("div","sheet-sec"); d.append(el("h4",null,"For how long"));
+    const opts=[["","Until I turn it back on"],["3","3 days"],["7","7 days"],["14","14 days"],["date","Pick a date"]];
+    const dateIn=el("input"); dateIn.type="date"; dateIn.className="hidden";
+    const min=new Date(Date.now()+864e5), max=new Date(Date.now()+60*864e5); dateIn.min=min.toISOString().slice(0,10); dateIn.max=max.toISOString().slice(0,10);
+    opts.forEach(([v,t],i)=>{ const lab=el("label"); const r=el("input"); r.type="radio"; r.name="dur"; r.value=v; if(i===0) r.checked=true; r.onchange=()=>dateIn.classList.toggle("hidden",v!=="date"); lab.append(r,document.createTextNode(t)); d.append(lab); });
+    d.append(dateIn); body.append(d);
+    getResumeAt=()=>{ const v=body.querySelector("input[name=dur]:checked")?.value; if(!v) return null;
+      if(v==="date"){ if(!dateIn.value) return "invalid"; return new Date(dateIn.value+"T09:00:00").toISOString(); }
+      return new Date(Date.now()+Number(v)*864e5).toISOString(); };
+  }
+  let typed=null;
+  if(p.confirmTyped){
+    const d=el("div","sheet-sec"); d.append(el("h4",null,"Type "+p.name+" to confirm"));
+    typed=el("input"); typed.type="text"; typed.autocomplete="off"; typed.autocapitalize="off"; typed.spellcheck=false; typed.setAttribute("aria-label","Type "+p.name+" to confirm");
+    typed.oninput=()=>{ go.disabled = typed.value.trim().toLowerCase()!==p.name.toLowerCase(); };
+    d.append(typed); body.append(d);
+  }
+  go.disabled = !!typed || (!changes.length && !(includeBox));
+  if(includeBox) includeBox.onchange=()=>{ if(!typed) go.disabled = !changes.length && !includeBox.checked; };
+  go.onclick=async()=>{
+    const resumeAt=getResumeAt(); if(resumeAt==="invalid"){ $("sheetErr").textContent="Pick a date."; return; }
+    go.disabled=true; go.textContent="Starting…"; $("sheetErr").textContent="";
+    try{
+      await api({product:p.id, action, confirm:typed?.value, resumeAt, includeKeys: includeBox?.checked ? kept.map(s=>s.key) : []});
+      sheet.close(); toast((isPause?"Pausing ":"Turning on ")+p.name+"…"); loadProducts();
+    }catch(e){ $("sheetErr").textContent=e.message; go.disabled=false; go.textContent=(isPause?"Pause ":"Turn on ")+p.name; }
+  };
+}
+
+async function openHistory(p){
+  $("sheetTitle").textContent=p.name+": history"; $("sheetSub").textContent="Last 10 switches.";
+  $("sheetErr").textContent=""; const go=$("sheetGo"); go.className="btn hidden"; go.onclick=null;
+  const body=$("sheetBody"); body.replaceChildren(el("div","skel")); if(!sheet.open) sheet.showModal();
+  try{
+    const r=await fetch("/api/switch?history="+encodeURIComponent(p.id),{credentials:"same-origin"}); const j=await r.json();
+    body.replaceChildren();
+    if(!j.events?.length){ body.append(el("p","sub","No switches yet.")); return; }
+    const u=el("ul","res-list");
+    for(const e of j.events){ const li=el("li"); li.append(el("span",null,fmtDate(e.at)+" · "+(e.action==="pause"?"Pause":"Resume")), el("span","st",e.result==="off"?"Off":e.result==="on"?"On":e.result==="reset"?"Reset":"Partly")); u.append(li); }
+    body.append(u);
+  }catch(e){ body.replaceChildren(); $("sheetErr").textContent="Can't load history: "+e.message; }
+}
+$("prodRefresh").onclick=()=>{ PSTATE&&loadProducts(); if(!PSTATE) loadProducts(); };
+
+render();
+loadProducts();
+fetch("/api/data",{credentials:"same-origin"}).then(r=>r.ok?r.json():Promise.reject(new Error("HTTP "+r.status)))
+  .then(d=>{ LIVE=d; render(); })
+  .catch(e=>{ LIVE={error:"Could not load live data: "+e.message, accounts:{}}; render(); });
+</script>
+</body>
+</html>
