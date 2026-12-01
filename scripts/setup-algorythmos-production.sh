@@ -22,7 +22,7 @@ run.services.get,run.services.list"
 step() { echo; echo "== $1"; }
 
 step "APIs"
-gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com bigquery.googleapis.com bigquerydatatransfer.googleapis.com sqladmin.googleapis.com storage.googleapis.com --project "$HOST" || exit 1
+gcloud services enable cloudbilling.googleapis.com iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com bigquery.googleapis.com bigquerydatatransfer.googleapis.com sqladmin.googleapis.com storage.googleapis.com --project "$HOST" || exit 1
 
 step "Keyless Vercel sign-in"
 gcloud iam workload-identity-pools describe vercel --location global --project "$HOST" >/dev/null 2>&1 && echo "pool exists" || \
@@ -62,5 +62,8 @@ for P in algominutes-staging algo-trading-510205; do
   gcloud projects add-iam-policy-binding "$P" --member "serviceAccount:$OP" --role "projects/$P/roles/$ROLE" --condition=None --format=none || exit 1
   echo "granted on $P"
 done
+
+step "Read-only status of the billing account (open/closed, linked projects)"
+gcloud billing accounts add-iam-policy-binding 01FDC8-CD8E58-F91D06 --member "serviceAccount:$RO" --role roles/billing.viewer --format=none || exit 1
 
 echo; echo "Done. Tell Claude; it will point the dashboard and the billing export at $HOST."
