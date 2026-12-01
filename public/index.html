@@ -509,10 +509,10 @@ function liveAlerts(computed, thisM, prevM){
     const {acc, live, st, cur}=c, name=acc.name, grp=acc.group, raw=LIVE?.accounts?.[acc.id];
     if(raw && !raw.ok && !acc.closed) out.push([grp,"bad",name+": live figures unavailable","BigQuery refused the billing export query: "+raw.error.slice(0,200)]);
     if(st?.known && !st.open && !acc.closed){
-      const prev=sum(c.months[prevM]?.svc), tax=live?.tax?.[prevM]||0;
+      const prev=sum(c.months[prevM]?.svc), tax=live?.tax?.[prevM];
       out.push([grp,"bad",name+" is closed",
         "Google has closed this billing account, so every project it pays for is stopped"+(st.linked?" ("+st.linked.length+" linked)":"")+". This usually follows a declined card payment. "+
-        (prev? monthLong(prevM)+" came to "+money(cur,r2(prev+tax))+" including tax. ":"")+
+        (prev? monthLong(prevM)+" came to "+(tax? money(cur,r2(prev+tax))+" including tax" : money(cur,r2(prev))+" before tax (Google has not added the tax line yet)")+". ":"")+
         "Pay the balance (Billing → How you pay → Pay now), add a backup card, then Account management → Reopen."]);
     }
     if(!st?.known && !acc.closed && LIVE) out.push([grp,"warn",name+": account status can't be read","Give the dashboard's read-only service account the Billing Account Viewer role on this account. Google said: "+String(st?.error||"no answer").slice(0,160)]);
@@ -575,10 +575,11 @@ function render(){
   const tot={};
   for(const c of computed){
     if(c.acc.closed) continue;
-    const t = tot[c.cur] ??= {now:0, prev:0, rate:0, credits:0, tax:0};
+    const t = tot[c.cur] ??= {now:0, prev:0, rate:0, credits:0, tax:0, taxMissing:false};
     const billedNow = c.acc.useGross ? 0 : sum(c.months[thisM]?.svc), billedPrev = c.acc.useGross ? 0 : sum(c.months[prevM]?.svc);
     t.now+=billedNow; t.prev+=billedPrev; t.rate+=c.rr.value;
     t.credits+=sum(c.live?.credits?.[prevM]); t.tax+=c.live?.tax?.[prevM]||0;
+    if(!c.acc.useGross && sum(c.months[prevM]?.svc)>0.5 && !c.live?.tax?.[prevM]) t.taxMissing=true;
   }
   const T=$("totals"); T.replaceChildren();
   const tile=(b,s)=>{const d=el("div","tile"); d.append(el("b","num",b), el("span",null,s)); return d;};
@@ -586,7 +587,7 @@ function render(){
     T.append(tile(money(cur,t.now), "billed "+monthLabel(thisM)+" so far ("+cur+")"));
     T.append(tile(money(cur,t.prev), "billed "+monthLabel(prevM)+" ("+cur+")"));
     T.append(tile("≈ "+money(cur,t.rate), "per month at current pace ("+cur+")"));
-    if(t.tax) T.append(tile(money(cur,r2(t.prev+t.tax)), monthLabel(prevM)+" including tax ("+cur+")"));
+    if(t.tax && !t.taxMissing) T.append(tile(money(cur,r2(t.prev+t.tax)), monthLabel(prevM)+" including tax ("+cur+")"));
     if(t.credits) T.append(tile(money(cur,r2(t.credits)), "credits and discounts in "+monthLabel(prevM)+" ("+cur+")"));
   }
 
