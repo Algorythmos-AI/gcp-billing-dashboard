@@ -518,7 +518,7 @@ function liveAlerts(computed, thisM, prevM){
     if(!st?.known && !acc.closed && LIVE) out.push([grp,"warn",name+": account status can't be read","Give the dashboard's read-only service account the Billing Account Viewer role on this account. Google said: "+String(st?.error||"no answer").slice(0,160)]);
     // Projects that spent money last month but are no longer billed here: their services are stopped.
     if(st?.known && st.linked && live?.projects?.[prevM]){
-      const billed=new Set(st.linked.filter(p=>p.billingEnabled).map(p=>p.id));
+      const billed=new Set(st.linked.filter(p=>p.billingEnabled || !st.open).map(p=>p.id));
       for(const [pid,v] of Object.entries(live.projects[prevM])){
         if(v<1 || pid==="(no project)" || billed.has(pid)) continue;
         out.push([grp,"warn","Billing is off for "+pid,
@@ -662,8 +662,8 @@ function detail(c, thisM){
   if(st?.known && st.linked){
     const box2=el("div","credit");
     const on=st.linked.filter(p=>p.billingEnabled).map(p=>p.id), off=st.linked.filter(p=>!p.billingEnabled).map(p=>p.id);
-    box2.append(el("div",null,(st.open? "Open. Pays for "+(on.length? on.join(", ") : "no projects")+"." : "Closed by Google, so these projects are stopped until it is reopened: "+(on.length? on.join(", ") : "none")+".")));
-    if(off.length) box2.append(el("p","sub","Linked but billing disabled: "+off.join(", ")+"."));
+    box2.append(el("div",null,(st.open? "Open. Pays for "+(on.length? on.join(", ") : "no projects")+"." : "Closed by Google, so these linked projects are stopped until it is reopened: "+(st.linked.length? st.linked.map(p=>p.id).join(", ") : "none")+".")));
+    if(off.length && st.open) box2.append(el("p","sub","Linked but billing disabled: "+off.join(", ")+"."));
     sec.append(box2);
   }
 

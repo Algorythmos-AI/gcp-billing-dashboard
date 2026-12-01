@@ -47,7 +47,7 @@ function fixture() {
         monthStart: {}, monthEnd: {}, daily: {}, dailyGross: {} },
     },
     status: {
-      algo: { known: true, open: false, name: "Algorythmos Pty Ltd", linked: ["pdf-algo-pro", "algominutes-staging", "algo-trading-510205", "sam-atlas-513421"].map(id => ({ id, billingEnabled: true })) },
+      algo: { known: true, open: false, name: "Algorythmos Pty Ltd", linked: ["pdf-algo-pro", "algominutes-staging", "algo-trading-510205", "sam-atlas-513421"].map(id => ({ id, billingEnabled: false })) },
       biteperk: { known: true, open: true, name: "Biteperk-Main", linked: ["vocotable", "bp-shared-artifacts", "bp-voxtable-stg", "bp-platform-stg"].map(id => ({ id, billingEnabled: true })) },
       main: { known: true, open: true, name: "Main-Billing", linked: [{ id: "wassup-meeting", billingEnabled: true }] },
       trial: { known: false, error: "The caller does not have permission" },
