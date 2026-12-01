@@ -53,7 +53,7 @@ async function statusOf(p) {
 function setupHint(e) {
   const m = String(e?.message || e);
   if (/gaia id not found|invalid_target|audience|workload|iam\.serviceAccounts\.getAccessToken|PERMISSION_DENIED|403|404/i.test(m))
-    return "Not set up yet: run the one-time setup script for this company (scripts/setup-switch-*.sh).";
+    return "Can't reach it: either the one-time setup script (scripts/setup-switch-*.sh) has not been run, or Google refused access. Google said: " + m.slice(0, 160);
   return m.slice(0, 200);
 }
 

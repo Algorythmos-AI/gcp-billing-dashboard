@@ -221,7 +221,7 @@ dialog#sheet::backdrop{background:rgba(10,12,18,.55)}
 
   <section class="card" aria-labelledby="h-att" id="attCard">
     <h2 id="h-att">Needs your attention</h2>
-    <p class="sub">Written on 15 October 2026; these notes do not update themselves.</p>
+    <p class="sub">Worked out from live billing data each time the page loads.</p>
     <div class="alerts" id="alerts"></div>
   </section>
 
@@ -268,7 +268,6 @@ dialog#sheet::backdrop{background:rgba(10,12,18,.55)}
 const GROUPS = [{id:"biteperk",label:"Biteperk"},{id:"algorythmos",label:"Algorythmos"},{id:"all",label:"All"}];
 const ACCOUNTS = [
   { id:"biteperk", group:"biteperk", liveFrom:"202610", name:"Biteperk-Main", acct:"01A790-3BE130-F3F172", login:"biteperk@gmail.com", currency:"AUD",
-    status:["bad","Prod billing is disabled"],
     snapshotRunRate:220, runRateNote:"estimate: VoxTable staging now billed here",
     snapshot:{
       "202608":{through:"2026-08-31", svc:{"Cloud Run":104.78,"Cloud SQL":37.39,"Secret Manager":3.22,"Compute Engine":0.53,"Artifact Registry":0.31,"Cloud Storage":0.01}},
@@ -290,8 +289,7 @@ const ACCOUNTS = [
       "Destroy old secret versions (keep the latest of each) to save a few dollars a month."
     ]},
   { id:"trial", group:"biteperk", liveFrom:"202610", name:"My Billing Account", acct:"01E7AE-3373E1-1A1439", login:"biteperk@gmail.com", currency:"GBP", useGross:true,
-    status:["ok","Closed (trial ended 28 Oct)"], closed:true,
-    credit:{left:195.28, asOf:"15 Oct", expires:"28 October 2026"},
+    closed:true,
     snapshotRunRate:113, runRateNote:"usage value; billed once the trial ends",
     snapshot:{ "202610":{through:"2026-10-14", svc:{"Cloud Run":26.29,"Cloud SQL":5.50,"Secret Manager":0.82,"Other":0.01}, proj:{"bp-voxtable-stg":32.62}} },
     why:{
@@ -302,10 +300,9 @@ const ACCOUNTS = [
       "Closed: the free trial ended on 28 October and nothing more is charged here. Usage of about £89.51 in October was paid by trial credit.",
       "bp-voxtable-stg now bills Biteperk-Main instead."
     ]},
-  { id:"algo", group:"algorythmos", liveFrom:"202610", name:"Algorythmos Pty Ltd", acct:"01FDC8-CD8E58-F91D06", login:"algorythmos.france@gmail.com", currency:"AUD", useGross:true,
-    status:["warn","Credit runs out ~8 Nov"],
-    credit:{left:101.35, original:431.69, asOf:"29 Oct", expires:"14 November 2026"},
-    snapshotRunRate:314, runRateNote:"usage value at October's pace (about A$10 a day)",
+  { id:"algo", group:"algorythmos", liveFrom:"202610", name:"Algorythmos Pty Ltd", acct:"01FDC8-CD8E58-F91D06", login:"algorythmos.france@gmail.com", currency:"AUD",
+    snapshotRunRate:216, runRateNote:"November's total, used when live data is missing",
+    snapshotNote:"usage value; the free-trial credit paid it",
     snapshot:{
       "202608":{through:"2026-08-31", svc:{"Compute Engine":10.55,"Cloud SQL":7.74,"Networking":2.52}},
       "202609":{through:"2026-09-30", svc:{"Compute Engine":9.33,"Vertex AI":6.02,"Cloud SQL":5.63,"Cloud Run":5.28,"Cloud Speech API":3.46,"Networking":1.53,"Cloud Storage":0.03,"Artifact Registry":0.03,"Cloud Key Management Service (KMS)":0.01}},
@@ -319,14 +316,12 @@ const ACCOUNTS = [
       "Vertex AI":"Gemini requests."
     },
     actions:[
-      "Free-trial credit: A$101.35 of A$431.69 left (29 Oct). At about A$10 a day it runs out around 8 November, before it expires on 14 November; after that roughly A$300 a month is billed to the card.",
-      "October so far: A$300 (A$217 algominutes-staging, A$60 algo-trading, A$22 algominutes-production), against A$31 for all of September. Biggest items: Compute Engine A$111 and Speech-to-Text A$91.",
-      "Budgets set: algominutes-staging A$50 and A$250 (gross), algominutes-prod A$1,000.",
-      "What this account runs: AlgoMinutes is staging-only on Google Cloud. algominutes-staging holds everything (8 services, database, bastion VM, 5 scheduled jobs); algominutes-prod is empty; the public site algominutes.algorythmos.com is hosted on Vercel. algo-trading-510205 holds trading-lab-host.",
-      "16 October alert email (\"a Cloud Scheduler job failed\"): one meetings-reconcile run hit the meetings service's 1-instance cap at 04:15 UTC; it recovered on the next run. Harmless, see Recommendations."
+      "The free-trial credit is used up, so usage is billed to the card each month.",
+      "If the account is closed after a declined payment: pay the balance (Billing → How you pay → Pay now), add a backup card, then Account management → Reopen. Reopen stays greyed out until the balance is paid.",
+      "Budgets set: algominutes-staging A$50 and A$250 (gross).",
+      "What this account runs: algominutes-staging (8 services, database, bastion VM, 5 scheduled jobs) and algo-trading-510205 (trading-lab-host). algominutes-production holds the billing export and this dashboard's Google sign-in, so keep it billed (scaled to zero) or the Algorythmos figures stop."
     ]},
   { id:"main", group:"algorythmos", liveFrom:"202607", name:"Main-Billing", acct:"01EB99-B62F0E-268080", login:"skalaliya@gmail.com", currency:"AUD",
-    status:["ok","Paused since 6 Oct"],
     snapshotRunRate:2.43, runRateNote:"since the 6 October pause",
     snapshot:{
       "202605":{through:"2026-05-31", svc:{"Cloud Run":32.20,"Cloud SQL":19.30,"Vertex AI":16.59,"Networking":8.20,"Compute Engine":6.27,"Gemini API":5.58,"Cloud Build":4.29,"Artifact Registry":1.06,"Secret Manager":0.91,"Cloud Speech API":0.50,"Other":0.03}},
@@ -348,22 +343,13 @@ const ACCOUNTS = [
       "If the pause runs past 5 November, extend the snooze or the daily failure emails return."
     ]}
 ];
-const ALERTS = [
-  ["biteperk","bad","VoxTable prod has billing disabled","bp-voxtable-prod is no longer linked to any billing account, so its services are not running. Re-link it to Biteperk-Main if prod should be live."],
-  ["biteperk","warn","VoxTable staging now bills Biteperk-Main (about A$220 a month)","The GBP trial account closed on 28 October and staging moved to Biteperk-Main. Its always-on services now cost real money."],
-  ["algorythmos","warn","Algorythmos moved to algominutes-production (29 Oct)","algominutes-prod was deleted; the billing export and the dashboard sign-in now use algominutes-production. Live figures return as Google fills the new export (about a day); the 15 October snapshot is shown until then."],
-  ["algorythmos","bad","Algorythmos Pty Ltd: only A$101 of credit left, runs out around 8 November","October usage is A$300 so far (about A$10 a day). After the credit, roughly A$300 a month will be billed to the card."],
-  ["algorythmos","warn","16 Oct: \"a Cloud Scheduler job failed\" in algominutes-staging (recovered)","One meetings-reconcile run was refused because the meetings service only allows 1 instance; the next runs succeeded. No cost impact. Raising the limit to 2 stops repeats."],
-  ["all","warn","Card declines on two accounts","Biteperk-Main on 14 September and Main-Billing on 1 October. Both were paid later, but repeated declines lead to suspension."],
-  ["algorythmos","warn","Main-Billing alert emails are snoozed until 5 November","Remove the snooze when Wassup Meeting reopens."]
-];
 /* Recommendations: kind = switch (turn off) | reduce (cheaper setting) | delete (stale, costs nothing) | keep | done.
    save = monthly saving before tax in `cur`; range shown when min and max differ. */
 const RECS = [
   {group:"algorythmos", kind:"reduce", cur:"AUD", min:55, max:75, title:"Shrink or stop trading-lab-host", where:"Algorythmos Pty Ltd · algo-trading-510205",
    evidence:"e2-standard-2 VM (2 CPUs, 8 GB) running 24/7 in us-east1. Average CPU 3.7%, peak 6.2% over the last 14 days.",
    action:"Resize to e2-small (saves about A$55 a month) or stop it whenever it is not trading (saves up to about A$75). Compute Engine → VM instances → stop → Edit → machine type.",
-   risk:"Anything running on the VM stops while it is stopped. Paid by trial credit until 14 November, then billed."},
+   risk:"Anything running on the VM stops while it is stopped. Billed to the card every month."},
   {group:"algorythmos", kind:"switch", cur:"AUD", min:20, max:25, title:"Stop the staging bastion when not in use", where:"Algorythmos Pty Ltd · algominutes-staging",
    evidence:"algominutes-staging-bastion (e2-small, Sydney) runs 24/7 at 0.8% average CPU over 14 days. A bastion is only needed while someone connects to the database by hand.",
    action:"Stop it and start it only when needed. Compute Engine → VM instances → algominutes-staging-bastion → Stop.",
@@ -490,14 +476,71 @@ function merge(acc, live){
 // figures are weeks old, so they must not drive the monthly pace, the daily chart or "Live".
 function latestDay(live){ const d=Object.keys(live?.daily||{}).sort(); return d.length? d.at(-1) : null; }
 function isCurrent(live){ const d=latestDay(live); return !!d && d >= new Date(Date.now()-3*864e5).toISOString().slice(0,10); }
-function runRate(acc, live){
-  if(acc.closed) return {value:0, src:"snap", note:"account closed"};
+function runRate(acc, live, closed){
+  if(closed) return {value:0, src:live?"live":"snap", note:"account closed: nothing runs until it is reopened"};
   if(!isCurrent(live)) return {value:acc.snapshotRunRate, src:"snap", note:acc.runRateNote};
   const days=Object.entries((acc.useGross?live?.dailyGross:live?.daily)||{}).sort((a,b)=>a[0]<b[0]?-1:1);
   const cutoff=new Date(Date.now()-2*864e5).toISOString().slice(0,10);   // the last two days are still filling in
   const full=days.filter(([d])=>d<=cutoff).slice(-7);
   if(full.length>=3) return {value:sum(Object.fromEntries(full))/full.length*30.4, src:"live", note:"last "+full.length+" days"+(acc.useGross?", usage value":"")};
   return {value:acc.snapshotRunRate, src:"snap", note:acc.runRateNote};
+}
+
+/* ====== live status and alerts ====== */
+const CREDIT_LABEL={FREE_TRIAL:"Free-trial credit",SUSTAINED_USAGE_DISCOUNT:"Sustained-use discount",COMMITTED_USAGE_DISCOUNT:"Committed-use discount",
+  COMMITTED_USAGE_DISCOUNT_DOLLAR_BASE:"Committed-use discount",DISCOUNT:"Discount",PROMOTION:"Promotion",FREE_TIER:"Free tier",SUBSCRIPTION_BENEFIT:"Subscription benefit",RESELLER_MARGIN:"Reseller margin",OTHER:"Other credit"};
+const creditLabel=t=>CREDIT_LABEL[t]||t.replace(/_/g," ").toLowerCase().replace(/^./,x=>x.toUpperCase());
+// Closed comes from Google when it can be read; otherwise from what was known when the page was written.
+const isClosed=c=> c.st?.known ? !c.st.open : !!c.acc.closed;
+function statusPill(c){
+  if(!LIVE) return ["","Loading…"];
+  const st=c.st;
+  if(st?.known){
+    if(!st.open) return c.acc.closed ? ["ok","Closed"] : ["bad","Closed · projects stopped"];
+    const n=st.linked? st.linked.filter(p=>p.billingEnabled).length : null;
+    return ["ok","Open"+(n!=null?" · "+n+" project"+(n===1?"":"s")+" billed":"")];
+  }
+  return c.acc.closed ? ["ok","Closed"] : ["warn","Status unknown"];
+}
+const fmtDay=d=>new Date(d+"T00:00:00Z").toLocaleDateString("en-AU",{day:"numeric",month:"short",timeZone:"UTC"});
+function liveAlerts(computed, thisM, prevM){
+  const out=[];
+  for(const c of computed){
+    const {acc, live, st, cur}=c, name=acc.name, grp=acc.group, raw=LIVE?.accounts?.[acc.id];
+    if(raw && !raw.ok && !acc.closed) out.push([grp,"bad",name+": live figures unavailable","BigQuery refused the billing export query: "+raw.error.slice(0,200)]);
+    if(st?.known && !st.open && !acc.closed){
+      const prev=sum(c.months[prevM]?.svc), tax=live?.tax?.[prevM]||0;
+      out.push([grp,"bad",name+" is closed",
+        "Google has closed this billing account, so every project it pays for is stopped"+(st.linked?" ("+st.linked.length+" linked)":"")+". This usually follows a declined card payment. "+
+        (prev? monthLong(prevM)+" came to "+money(cur,r2(prev+tax))+" including tax. ":"")+
+        "Pay the balance (Billing → How you pay → Pay now), add a backup card, then Account management → Reopen."]);
+    }
+    if(!st?.known && !acc.closed && LIVE) out.push([grp,"warn",name+": account status can't be read","Give the dashboard's read-only service account the Billing Account Viewer role on this account. Google said: "+String(st?.error||"no answer").slice(0,160)]);
+    // Projects that spent money last month but are no longer billed here: their services are stopped.
+    if(st?.known && st.linked && live?.projects?.[prevM]){
+      const billed=new Set(st.linked.filter(p=>p.billingEnabled).map(p=>p.id));
+      for(const [pid,v] of Object.entries(live.projects[prevM])){
+        if(v<1 || pid==="(no project)" || billed.has(pid)) continue;
+        out.push([grp,"warn","Billing is off for "+pid,
+          pid+" cost "+money(cur,v)+" in "+monthLong(prevM)+" but "+name+" no longer pays for it, so its services are stopped. Google can delete a project's resources after a while without billing: link it again, or export what you need."]);
+      }
+    }
+    if(live && !isClosed(c) && live.exportedAt){
+      const age=(Date.now()-Date.parse(live.exportedAt.replace(" ","T").replace(/\+00$/,"Z")))/36e5;
+      if(age>48) out.push([grp,"warn",name+": billing export stopped updating","Last update "+Math.round(age/24)+" days ago. Figures for recent days are missing until Google resumes the export."]);
+    }
+    if(live && !isClosed(c)){
+      const cutoff=new Date(Date.now()-2*864e5).toISOString().slice(0,10);
+      const days=Object.entries(live.daily||{}).filter(([d])=>d<=cutoff).sort((a,b)=>a[0]<b[0]?-1:1);
+      if(days.length>=8){
+        const [d,v]=days.at(-1), base=days.slice(-8,-1).reduce((a,x)=>a+x[1],0)/7;
+        if(v>base*1.5 && v-base>2) out.push([grp,"warn",name+": spending jumped on "+fmtDay(d), money(cur,v)+" that day against about "+money(cur,r2(base))+" a day the week before. Check Top items below for the cause."]);
+      }
+      const prev=sum(c.months[prevM]?.svc);
+      if(c.rr.src==="live" && prev>5 && c.rr.value>prev*1.25) out.push([grp,"warn",name+": on pace to spend more than last month","About "+money(cur,r2(c.rr.value))+" a month at the last week's pace, against "+money(cur,r2(prev))+" in "+monthLong(prevM)+"."]);
+    }
+  }
+  return out.sort((a,b)=>(a[1]==="bad"?0:1)-(b[1]==="bad"?0:1));
 }
 
 /* ====== state ====== */
@@ -521,16 +564,21 @@ function render(){
   const accs = ACCOUNTS.filter(inGroup);
   const computed = accs.map(acc=>{
     const live = LIVE?.accounts?.[acc.id]?.ok ? LIVE.accounts[acc.id] : null;
-    return {acc, live, cur: live?.currency || acc.currency, months: merge(acc, live), rr: runRate(acc, live)};
+    const st = LIVE?.status?.[acc.id] || null;
+    const c = {acc, live, st, cur: live?.currency || acc.currency, months: merge(acc, live)};
+    c.rr = runRate(acc, live, isClosed(c));
+    return c;
   });
 
-  // totals per currency (billed = after credits; credit accounts bill 0 while credit lasts)
+  // totals per currency. Billed = usage after every credit and discount, before tax.
+  // Accounts that ran on trial credit (useGross) billed nothing, so they add 0.
   const tot={};
   for(const c of computed){
     if(c.acc.closed) continue;
-    const t = tot[c.cur] ??= {now:0, prev:0, rate:0, credit:0};
+    const t = tot[c.cur] ??= {now:0, prev:0, rate:0, credits:0, tax:0};
     const billedNow = c.acc.useGross ? 0 : sum(c.months[thisM]?.svc), billedPrev = c.acc.useGross ? 0 : sum(c.months[prevM]?.svc);
-    t.now+=billedNow; t.prev+=billedPrev; t.rate+=c.rr.value; if(c.acc.credit && !c.acc.closed) t.credit+=c.acc.credit.left;
+    t.now+=billedNow; t.prev+=billedPrev; t.rate+=c.rr.value;
+    t.credits+=sum(c.live?.credits?.[prevM]); t.tax+=c.live?.tax?.[prevM]||0;
   }
   const T=$("totals"); T.replaceChildren();
   const tile=(b,s)=>{const d=el("div","tile"); d.append(el("b","num",b), el("span",null,s)); return d;};
@@ -538,7 +586,8 @@ function render(){
     T.append(tile(money(cur,t.now), "billed "+monthLabel(thisM)+" so far ("+cur+")"));
     T.append(tile(money(cur,t.prev), "billed "+monthLabel(prevM)+" ("+cur+")"));
     T.append(tile("≈ "+money(cur,t.rate), "per month at current pace ("+cur+")"));
-    if(t.credit) T.append(tile(money(cur,t.credit), "free-trial credit left ("+cur+")"));
+    if(t.tax) T.append(tile(money(cur,r2(t.prev+t.tax)), monthLabel(prevM)+" including tax ("+cur+")"));
+    if(t.credits) T.append(tile(money(cur,r2(t.credits)), "credits and discounts in "+monthLabel(prevM)+" ("+cur+")"));
   }
 
   const L=$("acctList"); L.replaceChildren();
@@ -550,12 +599,12 @@ function render(){
     const f=(b,s)=>{const d=el("div"); d.append(el("b","num",b), el("span",null,s)); return d;};
     const nowV=sum(c.months[thisM]?.svc), prevV=sum(c.months[prevM]?.svc);
     figs.append(f(money(c.cur,nowV), monthLabel(thisM)+" so far"+(c.acc.useGross?" (credit)":"")), f(money(c.cur,prevV), monthLabel(prevM)+(c.acc.useGross?" (credit)":"")), f("≈ "+money(c.cur,c.rr.value), "per month"));
-    a.append(left, el("span","pill "+c.acc.status[0], c.acc.status[1]), figs);
+    const pill=statusPill(c); a.append(left, el("span","pill "+pill[0], pill[1]), figs);
     L.append(a);
   }
 
   // alerts
-  const al=ALERTS.filter(x=>GROUP==="all"||x[0]===GROUP||x[0]==="all");
+  const al=liveAlerts(computed, thisM, prevM);
   $("alerts").replaceChildren(...al.map(([,lvl,t,b])=>{ const d=el("div","alert "+lvl); d.append(el("b",null,t), el("span",null,b)); return d; }));
   $("attCard").classList.toggle("hidden", !al.length);
 
@@ -566,8 +615,10 @@ function render(){
   // sources + status
   const src=$("sources"); src.replaceChildren(); let liveCount=0;
   for(const acc of ACCOUNTS){
-    const a=LIVE?.accounts?.[acc.id]; const li=el("li");
-    if(a?.ok && isCurrent(a)){ liveCount++; li.append(el("b",null,acc.name+": live"), document.createTextNode(" · usage data up to "+latestDay(a))); }
+    const a=LIVE?.accounts?.[acc.id]; const li=el("li"); const stc=LIVE?.status?.[acc.id];
+    const closedNow = stc?.known ? !stc.open : !!acc.closed;
+    if(a?.ok && closedNow){ liveCount++; li.append(el("b",null,acc.name+": live (account closed)"), document.createTextNode(" · usage data up to "+(latestDay(a)||"none")+"; nothing more is charged while it is closed.")); }
+    else if(a?.ok && isCurrent(a)){ liveCount++; li.append(el("b",null,acc.name+": live"), document.createTextNode(" · usage data up to "+latestDay(a))); }
     else if(a?.ok){ li.append(el("b",null,acc.name+": connected, catching up"), document.createTextNode(" · Google is still loading history (data up to "+(latestDay(a)||"none yet")+"); the 15 October snapshot is shown until it reaches recent days.")); }
     else li.append(el("b",null,acc.name+": snapshot"), document.createTextNode(" · "+(a?.error ? "live data not available yet: "+a.error.slice(0,180) : (LIVE?.error || "live data not loaded"))));
     src.append(li);
@@ -576,7 +627,7 @@ function render(){
   renderClosed();
   renderRecs();
   if(typeof renderProducts==="function") renderProducts();
-  const st=$("status"); st.className="status "+(liveCount===ACCOUNTS.length?"live":liveCount?"":"err");
+  const stEl=$("status"); stEl.className="status "+(liveCount===ACCOUNTS.length?"live":liveCount?"":"err");
   $("statusText").textContent = !LIVE ? "Loading…" : liveCount===ACCOUNTS.length ? "Live · "+new Date(LIVE.generatedAt).toLocaleString("en-AU",{dateStyle:"medium",timeStyle:"short"})
     : liveCount+" of "+ACCOUNTS.length+" accounts live · others catching up (snapshot shown)";
 }
@@ -600,24 +651,23 @@ function renderClosed(){
   box.append(el("p","sub","Total ever billed by closed accounts: "+Object.entries(totals).map(([cur,v])=>money(cur,r2(v))).join(" and ")+" (including tax)."));
 }
 
-const SELECTED={};
+const SELECTED={}, PICKED={};
 function detail(c, thisM){
-  const {acc, live, cur, months, rr} = c;
+  const {acc, live, st, cur, months, rr} = c;
   const sec=el("section","card"); sec.id="acct-"+acc.id; sec.style.scrollMarginTop="90px";
   const head=el("div","acct-head"); const hw=el("div"); const h=el("h2",null,acc.name);
-  hw.append(h, el("div","meta",acc.acct+" · "+acc.login+" · "+cur)); head.append(hw, el("span","pill "+acc.status[0], acc.status[1])); sec.append(head);
+  hw.append(h, el("div","meta",acc.acct+" · "+acc.login+" · "+cur)); const pill=statusPill(c); head.append(hw, el("span","pill "+pill[0], pill[1])); sec.append(head);
 
-  if(acc.credit){
-    const cr=el("div","credit");
-    cr.append(el("div",null,"Free-trial credit left: "), );
-    cr.firstChild.append(el("b","num",money(cur,acc.credit.left)));
-    if(acc.credit.original){ const m=el("div","meter"); const f=el("div"); f.style.width=(acc.credit.left/acc.credit.original*100)+"%"; m.append(f); cr.append(m); }
-    cr.append(el("p","sub","As of "+acc.credit.asOf+(acc.credit.original?" (of "+money(cur,acc.credit.original)+")":"")+". Expires "+acc.credit.expires+". The amounts below are usage value; Google's credit pays them, so nothing is billed until it runs out."));
-    sec.append(cr);
+  if(st?.known && st.linked){
+    const box2=el("div","credit");
+    const on=st.linked.filter(p=>p.billingEnabled).map(p=>p.id), off=st.linked.filter(p=>!p.billingEnabled).map(p=>p.id);
+    box2.append(el("div",null,(st.open? "Open. Pays for "+(on.length? on.join(", ") : "no projects")+"." : "Closed by Google, so these projects are stopped until it is reopened: "+(on.length? on.join(", ") : "none")+".")));
+    if(off.length) box2.append(el("p","sub","Linked but billing disabled: "+off.join(", ")+"."));
+    sec.append(box2);
   }
 
   const body=el("div"); sec.append(body);
-  SELECTED[acc.id] ??= Object.keys(months).filter(m=>months[m].src!=="none").pop() || thisM;
+  if(!PICKED[acc.id]) SELECTED[acc.id] = Object.keys(months).filter(m=>sum(months[m].svc)>0.004).pop() || thisM;
   const draw=()=>{
     const selected=SELECTED[acc.id];
     body.replaceChildren();
@@ -626,7 +676,7 @@ function detail(c, thisM){
     for(const [m,x] of Object.entries(months)){
       const v=sum(x.svc); const col=el("button","col"); col.type="button"; col.setAttribute("aria-pressed",String(m===selected));
       col.setAttribute("aria-label",monthLong(m)+": "+money(cur,v)+(x.note?" ("+x.note+")":""));
-      col.addEventListener("click",()=>{SELECTED[acc.id]=m; draw();});
+      col.addEventListener("click",()=>{SELECTED[acc.id]=m; PICKED[acc.id]=true; draw();});
       const b=el("div","bar"+(x.src==="snap"?" snap":x.src==="mixed"?" mixed":"")); b.style.height=Math.max(2,v/max*130)+"px";
       const tot=el("div","tot num"); if(x.src==="none") tot.textContent="–"; else tot.append(el("span","full",money(cur,v)), el("span","short",sym(cur)+Math.round(v).toLocaleString("en-AU")));
       col.append(tot, b, el("div","lab",monthLabel(m))); ch.append(col);
@@ -636,7 +686,13 @@ function detail(c, thisM){
     lg.append(el("span",null,"Tap a month to see its detail")); body.append(lg);
 
     const kv=el("div","kv"); kv.style.marginTop="12px";
-    const kvs=[[monthLong(selected), money(cur,sum(months[selected].svc))],["Monthly pace ("+rr.note+")","≈ "+money(cur,rr.value)]];
+    const kind = acc.useGross ? " (usage value)" : months[selected].src==="snap" && acc.snapshotNote ? " ("+acc.snapshotNote+")" : " (after credits, before tax)";
+    const kvs=[[monthLong(selected)+kind, money(cur,sum(months[selected].svc))]];
+    const gross=live?.monthsGross?.[selected], cr=live?.credits?.[selected], tx=live?.tax?.[selected];
+    if(!acc.useGross && gross && months[selected].src==="live") kvs.push(["Usage before credits", money(cur,r2(sum(gross)))]);
+    for(const [t,v] of Object.entries(cr||{}).sort((a,b)=>a[1]-b[1])) kvs.push([creditLabel(t), money(cur,v)]);
+    if(tx) kvs.push(["Tax (GST / VAT)", money(cur,tx)], ["Total including tax", money(cur,r2(sum(months[selected].svc)+tx))]);
+    kvs.push(["Monthly pace ("+rr.note+")","≈ "+money(cur,rr.value)]);
     if(months[selected].note) kvs.push(["Source", months[selected].note]);
     for(const [k,v] of kvs){ kv.append(el("span","sub",k), el("span","num",v)); } body.append(kv);
 
@@ -664,7 +720,16 @@ function detail(c, thisM){
     if(proj){ const k2=el("div","kv"); for(const [p,v] of Object.entries(proj.rows).sort((a,b)=>b[1]-a[1])) k2.append(el("span",null,p), el("span","num",money(cur,v))); rgt.append(k2); }
     else rgt.append(el("p","sub","No project split for this month."));
 
-    const more=el("details","more"); more.append(el("summary",null,"Next steps"));
+    const skus=live?.skus?.[selected];
+    if(skus?.length){
+      const det=el("details","more"); det.append(el("summary",null,"Top items · "+monthLabel(selected)+" ("+skus.length+")"));
+      if(store.get("skus-"+acc.id)==="1") det.open=true;
+      det.addEventListener("toggle",()=>store.set("skus-"+acc.id, det.open?"1":"0"));
+      const k3=el("div","kv");
+      for(const x of skus) k3.append(el("span",null,x.name), el("span","num",money(cur,acc.useGross?x.gross:x.net)+(!acc.useGross&&Math.abs(x.gross-x.net)>=0.01?" (before credits "+money(cur,x.gross)+")":"")));
+      det.append(k3); body.append(det);
+    }
+    const more=el("details","more"); more.append(el("summary",null,"Notes"));
     const ul=el("ul","acts"); for(const a of acc.actions) ul.append(el("li",null,a)); more.append(ul);
     if(store.get("open-"+acc.id)==="1") more.open=true;
     more.addEventListener("toggle",()=>store.set("open-"+acc.id, more.open?"1":"0"));
@@ -728,6 +793,17 @@ function renderProducts(){
   for(const p of tests) test.append(productCard(p));
 }
 
+// What a product's project actually cost last month, from the live export (null if unknown).
+function liveProjectCost(project){
+  const prevM=lastMonths(2)[0];
+  for(const a of Object.values(LIVE?.accounts||{})){ const v=a?.ok && a.projects?.[prevM]?.[project]; if(v!=null && v!==false) return {cur:a.currency, value:v, month:prevM}; }
+  return null;
+}
+function savingText(p){
+  const lc=liveProjectCost(p.project);
+  if(lc) return "Cost "+money(lc.cur,lc.value)+" in "+monthLong(lc.month)+" (live)";
+  return p.saving?.perMonth ? "About "+money(p.saving.cur,p.saving.perMonth).replace(/\.00$/,"")+" a month (estimate from 15 Oct)" : "";
+}
 function productCard(p){
   const c=el("div","pcard");
   const head=el("div","phead"), left=el("div");
@@ -741,7 +817,7 @@ function productCard(p){
     tg.setAttribute("aria-label", p.name+": no switch");
     const chip = p.kind==="locked" ? el("span","chip2 on","🔒 Locked") : p.kind==="coming" ? el("span","chip2","Coming soon") : el("span","chip2 warn","⚙ Setup needed");
     c.append(chip, el("p","sub",p.reason||p.error||""));
-    if(p.saving?.perMonth) c.append(el("p","pmoney","Will save about "+money(p.saving.cur,p.saving.perMonth).replace(/\.00$/,"")+" a month while off"));
+    { const t=savingText(p); if(t) c.append(el("p","pmoney",t)); }
     return c;
   }
   const [cls,label]=STATE_UI[p.state]||["","?"];
@@ -755,7 +831,7 @@ function productCard(p){
   if(ACTIVE(p.state) && p.run){ const n=p.run.steps.length, d=p.run.steps.filter(s=>["done","skipped"].includes(s.status)).length; chipText+=" step "+Math.min(d+1,n)+" of "+n; }
   c.append(el("span","chip2 "+cls,chipText));
 
-  if(p.saving) c.append(el("p","pmoney", (p.saving.perMonth? "Saves about "+money(p.saving.cur,p.saving.perMonth).replace(/\.00$/,"")+" a month while off · ":"")+"still charged when off: "+p.saving.stillCharged));
+  if(p.saving) c.append(el("p","pmoney", (savingText(p)? savingText(p)+" · ":"")+"still charged when off: "+p.saving.stillCharged));
   if(p.realUsers) c.append(el("p","pmoney", p.outsideRequests24h!=null ? "Outside requests in the last 24 h: "+p.outsideRequests24h.toLocaleString("en-AU") : "Outside-request counter started 16 Oct; no requests recorded yet."));
   if(p.alwaysOn?.length) c.append(el("div","pmsg warn","Always-on Cloud Run service(s): "+p.alwaysOn.join(", ")+". These charge even while the product is off."));
 

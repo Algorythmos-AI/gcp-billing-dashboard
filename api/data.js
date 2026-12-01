@@ -1,40 +1,22 @@
-// Reads Cloud Billing exports from BigQuery and returns monthly, project and daily totals.
+// Reads Cloud Billing exports from BigQuery and each billing account's live status from the
+// Cloud Billing API, and returns monthly, project, credit, tax, SKU and daily figures.
 // Auth is keyless: Vercel's OIDC token is exchanged for a short-lived Google token
 // (Workload Identity Federation) that can only act as a read-only service account.
 // Each company has its own identity inside its own Google organisation, because the
 // Algorythmos organisation only allows its own accounts to be granted access.
+// Status needs "Billing Account Viewer" on the account; without it the page says "unknown".
 import { IDENTITIES, accessToken } from "../lib/gcp.js";
+import { billingSql, shapeRows, shapeStatus } from "../lib/billing.js";
 
 // One entry per billing account. A table that does not exist yet is reported, not fatal.
-const ACCOUNTS = [
-  { id: "biteperk", identity: "biteperk", table: "bp-shared-artifacts.billing_export.gcp_billing_export_v1_01A790_3BE130_F3F172" },
+export const ACCOUNTS = [
+  { id: "biteperk", identity: "biteperk", billingAccount: "01A790-3BE130-F3F172", table: "bp-shared-artifacts.billing_export.gcp_billing_export_v1_01A790_3BE130_F3F172" },
   // A billing account can only export into a project it pays for, so this one lives in staging.
-  { id: "trial", identity: "biteperk", table: "bp-voxtable-stg.billing_export.gcp_billing_export_v1_01E7AE_3373E1_1A1439" },
+  { id: "trial", identity: "biteperk", billingAccount: "01E7AE-3373E1-1A1439", table: "bp-voxtable-stg.billing_export.gcp_billing_export_v1_01E7AE_3373E1_1A1439" },
   // Main-Billing has no organisation, so the Biteperk identity was granted read access to it.
-  { id: "main", identity: "biteperk", table: "wassup-meeting.billing_export.gcp_billing_export_resource_v1_01EB99_B62F0E_268080" },
-  { id: "algo", identity: "algorythmos", table: "algominutes-production.billing_export.gcp_billing_export_v1_01FDC8_CD8E58_F91D06" },
+  { id: "main", identity: "biteperk", billingAccount: "01EB99-B62F0E-268080", table: "wassup-meeting.billing_export.gcp_billing_export_resource_v1_01EB99_B62F0E_268080" },
+  { id: "algo", identity: "algorythmos", billingAccount: "01FDC8-CD8E58-F91D06", table: "algominutes-production.billing_export.gcp_billing_export_v1_01FDC8_CD8E58_F91D06" },
 ];
-
-const NET = "cost + IFNULL((SELECT SUM(c.amount) FROM UNNEST(credits) c), 0)";
-
-function sql(table) {
-  const t = "`" + table + "`";
-  // Tax lines are excluded so figures match the console's "before tax" totals.
-  const recent = "cost_type != 'tax' AND invoice.month >= FORMAT_DATE('%Y%m', DATE_SUB(CURRENT_DATE(), INTERVAL 7 MONTH))";
-  const days = "cost_type != 'tax' AND usage_start_time >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 40 DAY)";
-  return `
-    SELECT 'svc' AS kind, invoice.month AS a, service.description AS b, SUM(${NET}) AS v, SUM(cost) AS g, ANY_VALUE(currency) AS cur FROM ${t} WHERE ${recent} GROUP BY 2, 3
-    UNION ALL
-    SELECT 'proj', invoice.month, IFNULL(project.id, '(no project)'), SUM(${NET}), SUM(cost), ANY_VALUE(currency) FROM ${t} WHERE ${recent} GROUP BY 2, 3
-    UNION ALL
-    SELECT 'start', invoice.month, CAST(MIN(DATE(usage_start_time)) AS STRING), NULL, NULL, ANY_VALUE(currency) FROM ${t} WHERE ${recent} GROUP BY 2
-    UNION ALL
-    SELECT 'end', invoice.month, CAST(MAX(DATE(usage_start_time)) AS STRING), NULL, NULL, ANY_VALUE(currency) FROM ${t} WHERE ${recent} GROUP BY 2
-    UNION ALL
-    SELECT 'day', CAST(DATE(usage_start_time) AS STRING), NULL, SUM(${NET}), SUM(cost), ANY_VALUE(currency) FROM ${t} WHERE ${days} GROUP BY 2
-    UNION ALL
-    SELECT 'export', CAST(MAX(export_time) AS STRING), NULL, NULL, NULL, NULL FROM ${t}`;
-}
 
 async function runQuery(identity, token, query) {
   const res = await fetch(`https://bigquery.googleapis.com/bigquery/v2/projects/${IDENTITIES[identity].queryProject}/queries`, {
@@ -48,25 +30,32 @@ async function runQuery(identity, token, query) {
   return (body.rows || []).map(r => r.f.map(c => c.v));
 }
 
-const r2 = v => (v == null ? null : Math.round(Number(v) * 100) / 100);
+async function billingGet(token, path) {
+  const res = await fetch(`https://cloudbilling.googleapis.com/v1/${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body?.error?.message || `Cloud Billing HTTP ${res.status}`);
+  return body;
+}
 
-function shape(rows) {
-  const out = { currency: null, months: {}, monthsGross: {}, projects: {}, projectsGross: {}, monthStart: {}, monthEnd: {}, daily: {}, dailyGross: {}, exportedAt: null };
-  for (const [kind, a, b, v, g, cur] of rows) {
-    if (cur && !out.currency) out.currency = cur;
-    const n = r2(v), gr = r2(g);
-    if (kind === "svc") { if (n) (out.months[a] ??= {})[b] = n; if (gr) (out.monthsGross[a] ??= {})[b] = gr; }
-    else if (kind === "proj") { if (n) (out.projects[a] ??= {})[b] = n; if (gr) (out.projectsGross[a] ??= {})[b] = gr; }
-    else if (kind === "start") out.monthStart[a] = b;
-    else if (kind === "end") out.monthEnd[a] = b;
-    else if (kind === "day") { out.daily[a] = n ?? 0; out.dailyGross[a] = gr ?? 0; }
-    else if (kind === "export") out.exportedAt = a;
-  }
-  return out;
+async function liveStatus(token, billingAccount) {
+  const name = `billingAccounts/${billingAccount}`;
+  const account = await billingGet(token, name).catch(e => e);
+  if (account instanceof Error) return shapeStatus(account, null);
+  let projects = [];
+  try {
+    let pageToken = "";
+    for (let i = 0; i < 10; i++) {
+      const page = await billingGet(token, `${name}/projects?pageSize=100${pageToken ? "&pageToken=" + encodeURIComponent(pageToken) : ""}`);
+      projects.push(...(page.projectBillingInfo || []));
+      if (!page.nextPageToken) break;
+      pageToken = page.nextPageToken;
+    }
+  } catch (e) { projects = e; }
+  return shapeStatus(account, projects);
 }
 
 export default async function handler(req, res) {
-  const result = { generatedAt: new Date().toISOString(), accounts: {} };
+  const result = { generatedAt: new Date().toISOString(), accounts: {}, status: {} };
   const tokens = {};
   await Promise.all(["biteperk", "algorythmos"].map(async id => {
     try { tokens[id] = await accessToken(id); }
@@ -74,16 +63,22 @@ export default async function handler(req, res) {
   }));
   await Promise.all(ACCOUNTS.map(async a => {
     const tok = tokens[a.identity];
-    if (tok instanceof Error) { result.accounts[a.id] = { ok: false, error: tok.message }; return; }
-    try {
-      result.accounts[a.id] = { ok: true, ...shape(await runQuery(a.identity, tok, sql(a.table))) };
-    } catch (e) {
-      result.accounts[a.id] = { ok: false, error: e.message };
+    if (tok instanceof Error) {
+      result.accounts[a.id] = { ok: false, error: tok.message };
+      result.status[a.id] = { known: false, error: tok.message };
+      return;
     }
+    const [data, status] = await Promise.all([
+      runQuery(a.identity, tok, billingSql(a.table)).then(rows => ({ ok: true, ...shapeRows(rows) }), e => ({ ok: false, error: e.message })),
+      liveStatus(tok, a.billingAccount).catch(e => ({ known: false, error: e.message })),
+    ]);
+    result.accounts[a.id] = data;
+    result.status[a.id] = status;
   }));
-  // Billing exports update a few times a day; cache at the edge for 3 hours.
-  // Never cache a response where every account failed, so a fix shows up immediately.
+  // Billing exports update a few times a day; cache at the edge for an hour so a closed account
+  // or a payment problem shows the same morning. Never cache a response where every account
+  // failed, so a fix shows up immediately.
   const anyOk = Object.values(result.accounts).some(a => a.ok);
-  res.setHeader("Cache-Control", anyOk ? "s-maxage=10800, stale-while-revalidate=86400" : "no-store");
+  res.setHeader("Cache-Control", anyOk ? "s-maxage=3600, stale-while-revalidate=86400" : "no-store");
   res.status(200).json(result);
 }
