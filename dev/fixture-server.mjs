@@ -19,7 +19,11 @@ function fixture() {
   const ym = k => { const d = new Date(Date.UTC(y, m - k, 1)); return d.getUTCFullYear() + String(d.getUTCMonth() + 1).padStart(2, "0"); };
   const thisM = ym(0), prevM = ym(1);
   const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
-  const algoDays = days(40, i => (i < 2 ? 0 : 8.2), yesterday);
+  // Algorythmos: everything ran until last month; this month only the trading host (~A$2 a day).
+  const algoDays = days(40, () => 0, yesterday);
+  for (const d of Object.keys(algoDays)) algoDays[d] = d.slice(0, 7).replace("-", "") === thisM ? 2.05 : 8.2;
+  const budget = (name, units, extra = {}) => ({ name, amount: units, currency: "AUD", lastPeriod: false, period: "MONTH", wholeAccount: true, credits: "INCLUDE_ALL_CREDITS",
+    thresholds: [{ pct: 50, forecast: false }, { pct: 90, forecast: false }, { pct: 100, forecast: false }, { pct: 100, forecast: true }], ...extra });
   return {
     generatedAt: now.toISOString(),
     accounts: {
@@ -47,10 +51,16 @@ function fixture() {
         monthStart: {}, monthEnd: {}, daily: {}, dailyGross: {} },
     },
     status: {
-      algo: { known: true, open: false, name: "Algorythmos Pty Ltd", linked: ["pdf-algo-pro", "algominutes-staging", "algo-trading-510205", "sam-atlas-513421"].map(id => ({ id, billingEnabled: false })) },
+      algo: { known: true, open: true, name: "Algorythmos Pty Ltd", linked: [{ id: "algo-trading-510205", billingEnabled: true }] },
       biteperk: { known: true, open: true, name: "Biteperk-Main", linked: ["vocotable", "bp-shared-artifacts", "bp-voxtable-stg", "bp-platform-stg"].map(id => ({ id, billingEnabled: true })) },
       main: { known: true, open: true, name: "Main-Billing", linked: [{ id: "wassup-meeting", billingEnabled: true }] },
       trial: { known: false, error: "The caller does not have permission" },
+    },
+    budgets: {
+      algo: { ok: true, list: [budget("Algorythmos monthly A$80", 80), budget("algominutes-prod-budget", 500, { wholeAccount: false })] },
+      biteperk: { ok: true, list: [budget("Biteperk monthly", 30)] },
+      main: { ok: true, list: [] },
+      trial: { ok: false, error: "The caller does not have permission" },
     },
   };
 }

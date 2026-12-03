@@ -6,7 +6,7 @@
 // Algorythmos organisation only allows its own accounts to be granted access.
 // Status needs "Billing Account Viewer" on the account; without it the page says "unknown".
 import { IDENTITIES, accessToken } from "../lib/gcp.js";
-import { billingSql, shapeRows, shapeStatus } from "../lib/billing.js";
+import { billingSql, shapeRows, shapeStatus, shapeBudgets } from "../lib/billing.js";
 
 // One entry per billing account. A table that does not exist yet is reported, not fatal.
 export const ACCOUNTS = [
@@ -54,8 +54,23 @@ async function liveStatus(token, billingAccount) {
   return shapeStatus(account, projects);
 }
 
+// Budgets need "Billing Account Viewer" too, and the Budget API enabled in the identity's project.
+async function liveBudgets(token, billingAccount) {
+  const list = [];
+  let pageToken = "";
+  for (let i = 0; i < 10; i++) {
+    const res = await fetch(`https://billingbudgets.googleapis.com/v1/billingAccounts/${billingAccount}/budgets?pageSize=100${pageToken ? "&pageToken=" + encodeURIComponent(pageToken) : ""}`, { headers: { Authorization: `Bearer ${token}` } });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body?.error?.message || `Budget API HTTP ${res.status}`);
+    list.push(...(body.budgets || []));
+    if (!body.nextPageToken) break;
+    pageToken = body.nextPageToken;
+  }
+  return list;
+}
+
 export default async function handler(req, res) {
-  const result = { generatedAt: new Date().toISOString(), accounts: {}, status: {} };
+  const result = { generatedAt: new Date().toISOString(), accounts: {}, status: {}, budgets: {} };
   const tokens = {};
   await Promise.all(["biteperk", "algorythmos"].map(async id => {
     try { tokens[id] = await accessToken(id); }
@@ -66,12 +81,15 @@ export default async function handler(req, res) {
     if (tok instanceof Error) {
       result.accounts[a.id] = { ok: false, error: tok.message };
       result.status[a.id] = { known: false, error: tok.message };
+      result.budgets[a.id] = { ok: false, error: tok.message };
       return;
     }
-    const [data, status] = await Promise.all([
+    const [data, status, budgets] = await Promise.all([
       runQuery(a.identity, tok, billingSql(a.table)).then(rows => ({ ok: true, ...shapeRows(rows) }), e => ({ ok: false, error: e.message })),
       liveStatus(tok, a.billingAccount).catch(e => ({ known: false, error: e.message })),
+      liveBudgets(tok, a.billingAccount).then(shapeBudgets, e => shapeBudgets(e)),
     ]);
+    result.budgets[a.id] = budgets;
     result.accounts[a.id] = data;
     result.status[a.id] = status;
   }));
