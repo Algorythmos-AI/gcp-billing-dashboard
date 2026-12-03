@@ -92,8 +92,20 @@ main{max-width:1080px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-ri
 .col[aria-pressed="true"] .lab{border-top-color:var(--accent);color:var(--ink);font-weight:700}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.78rem;color:var(--muted);margin-top:6px}
 .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-.spark{display:flex;align-items:end;gap:2px;height:64px;margin-top:6px}
-.spark div{flex:1;background:var(--accent);border-radius:2px 2px 0 0;min-height:1px;opacity:.85}
+.plot{width:100%;height:auto;display:block;margin-top:6px;overflow:visible}
+.plot text{font-size:11px;fill:var(--muted);font-family:inherit}
+.plot .grid{stroke:var(--line);stroke-width:1}
+.plot .bar{fill:var(--accent)} .plot .bar.old{opacity:.4} .plot .bar.part{opacity:.35}
+.plot .avg{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 3;opacity:.7}
+.plot .cum{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round}
+.plot .area{fill:var(--accent);opacity:.14}
+.plot .fc{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:5 4;opacity:.8}
+.plot .budget{stroke:var(--bad);stroke-width:2}
+.plot .thr{stroke:var(--warn-ink);stroke-width:1;stroke-dasharray:2 3;opacity:.7}
+.plot text.blab{fill:var(--bad);font-weight:700}
+.plot .hit{fill:transparent}
+.bsum{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-top:4px}
+.bsum b{font-size:1.25rem}
 .two{display:grid;grid-template-columns:1.25fr 1fr;gap:6px 24px}
 @media (max-width:760px){.two{grid-template-columns:1fr}}
 .row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:8px 0;border-top:1px solid var(--line)}
@@ -476,13 +488,26 @@ function merge(acc, live){
 // figures are weeks old, so they must not drive the monthly pace, the daily chart or "Live".
 function latestDay(live){ const d=Object.keys(live?.daily||{}).sort(); return d.length? d.at(-1) : null; }
 function isCurrent(live){ const d=latestDay(live); return !!d && d >= new Date(Date.now()-3*864e5).toISOString().slice(0,10); }
+const stillFilling=d=> d > new Date(Date.now()-2*864e5).toISOString().slice(0,10);   // the last two days are still filling in
+// Cost per day now. This month's own days come first, so a change at the turn of the month
+// (a project switched off on the 1st) shows at once instead of after a week: three or more
+// complete days this month, else this month's days so far (still filling in), else the last
+// complete days of last month. Null when there is nothing to go on.
+function dayPace(src, thisM){
+  const days=Object.entries(src||{}).sort((a,b)=>a[0]<b[0]?-1:1);
+  const mine=days.filter(([d])=>d.slice(0,7).replace("-","")===thisM), avg=l=>l.reduce((a,x)=>a+x[1],0)/l.length;
+  const mineFull=mine.filter(([d])=>!stillFilling(d)).slice(-7);
+  if(mineFull.length>=3) return {perDay:avg(mineFull), note:"last "+mineFull.length+" complete days", complete:true};
+  if(mine.length) return {perDay:avg(mine), note:"this month's "+mine.length+" day"+(mine.length===1?"":"s")+" so far, still filling in", complete:false};
+  const full=days.filter(([d])=>!stillFilling(d)).slice(-7);
+  if(full.length>=3) return {perDay:avg(full), note:"last "+full.length+" days", complete:true};
+  return null;
+}
 function runRate(acc, live, closed){
   if(closed) return {value:0, src:live?"live":"snap", note:"account closed: nothing runs until it is reopened"};
   if(!isCurrent(live)) return {value:acc.snapshotRunRate, src:"snap", note:acc.runRateNote};
-  const days=Object.entries((acc.useGross?live?.dailyGross:live?.daily)||{}).sort((a,b)=>a[0]<b[0]?-1:1);
-  const cutoff=new Date(Date.now()-2*864e5).toISOString().slice(0,10);   // the last two days are still filling in
-  const full=days.filter(([d])=>d<=cutoff).slice(-7);
-  if(full.length>=3) return {value:sum(Object.fromEntries(full))/full.length*30.4, src:"live", note:"last "+full.length+" days"+(acc.useGross?", usage value":"")};
+  const p=dayPace(acc.useGross?live?.dailyGross:live?.daily, lastMonths(1)[0]);
+  if(p) return {value:p.perDay*30.4, perDay:p.perDay, src:"live", note:p.note+(acc.useGross?", usage value":"")};
   return {value:acc.snapshotRunRate, src:"snap", note:acc.runRateNote};
 }
 
@@ -559,6 +584,13 @@ function liveAlerts(computed, thisM, prevM){
       }
     }
   }
+  for(const c of computed){
+    const p=c.progress; if(!p || isClosed(c)) continue;
+    const {acc, cur}=c, amt=money(cur,p.budget.amount), crossed=p.budget.thresholds.filter(t=>!t.forecast && p.pct>=t.pct).map(t=>t.pct);
+    if(p.spent>=p.budget.amount) out.push([acc.group,"bad",acc.name+" is over its "+amt+" budget", money(cur,p.spent)+" spent this month ("+p.pct+"%), heading for about "+money(cur,p.forecast)+". Check Top items below for what is running."]);
+    else if(crossed.length && Math.max(...crossed)>=90) out.push([acc.group,"warn",acc.name+" has used "+p.pct+"% of its "+amt+" budget", money(cur,p.spent)+" spent so far this month; about "+money(cur,p.forecast)+" by month end at the current pace."]);
+    else if(p.fpct>100) out.push([acc.group,"warn",acc.name+" is heading over its "+amt+" budget", money(cur,p.spent)+" spent so far; at about "+money(cur,r2(p.perDay))+" a day the month ends near "+money(cur,p.forecast)+" ("+p.fpct+"%)."]);
+  }
   return out.sort((a,b)=>(a[1]==="bad"?0:1)-(b[1]==="bad"?0:1));
 }
 
@@ -586,6 +618,8 @@ function render(){
     const st = LIVE?.status?.[acc.id] || null;
     const c = {acc, live, st, cur: live?.currency || acc.currency, months: merge(acc, live)};
     c.rr = runRate(acc, live, isClosed(c));
+    c.budget = accountBudget(acc);
+    c.progress = budgetProgress(c, thisM);
     return c;
   });
 
@@ -671,6 +705,104 @@ function renderClosed(){
   box.append(el("p","sub","Total ever billed by closed accounts: "+Object.entries(totals).map(([cur,v])=>money(cur,r2(v))).join(" and ")+" (including tax)."));
 }
 
+/* ====== daily and budget charts ====== */
+const SVGNS="http://www.w3.org/2000/svg";
+// Phones get a narrower drawing so the labels stay readable once the chart is scaled to fit.
+const plotW=()=> matchMedia("(max-width:600px)").matches ? 400 : 680;
+function sv(tag, attrs, text){ const n=document.createElementNS(SVGNS,tag); for(const [k,v] of Object.entries(attrs||{})) n.setAttribute(k,v); if(text!=null) n.textContent=text; return n; }
+function niceMax(v){ if(v<=0) return 1; const p=10**Math.floor(Math.log10(v)); for(const m of [1,1.5,2,2.5,3,4,5,6,8,10]) if(m*p>=v) return m*p; return 10*p; }
+const axisMoney=(cur,v)=> sym(cur)+(v>=100? Math.round(v).toLocaleString("en-AU") : v.toLocaleString("en-AU",{maximumFractionDigits:v<10?2:1}));
+
+// Bars for each day of the last 40, this month in full colour, the last two days (still being
+// filled in by Google) pale, and a dashed line for the average of the last 7 complete days.
+function dailyChart(days, cur, thisM, pace){
+  const W=plotW(),H=210,L=48,R=8,T=12,B=24, n=days.length, pw=W-L-R, ph=H-T-B, avg=pace?.perDay||0;
+  const max=niceMax(Math.max(avg,...days.map(d=>d[1]))*1.05), y=v=>T+ph-v/max*ph, bw=pw/n;
+  const s=sv("svg",{viewBox:`0 0 ${W} ${H}`,class:"plot",role:"img","aria-label":"Daily cost from "+fmtDay(days[0][0])+" to "+fmtDay(days.at(-1)[0])+"; now about "+money(cur,r2(avg))+" a day"});
+  for(const g of [0,max/2,max]){ s.append(sv("line",{x1:L,x2:W-R,y1:y(g),y2:y(g),class:"grid"}), sv("text",{x:L-6,y:y(g)+4,"text-anchor":"end"},axisMoney(cur,g))); }
+  days.forEach(([d,v],i)=>{
+    const x=L+i*bw, cls="bar"+(d.slice(0,7).replace("-","")!==thisM?" old":"")+(stillFilling(d)?" part":"");
+    const h=Math.max(v>0?1.5:0, v/max*ph);
+    const r=sv("rect",{x:x+bw*0.12,y:T+ph-h,width:Math.max(1,bw*0.76),height:h,rx:Math.min(3,bw*0.2),class:cls});
+    const hit=sv("rect",{x,y:T,width:bw,height:ph,class:"hit"}); hit.append(sv("title",null,fmtDay(d)+": "+money(cur,v)+(stillFilling(d)?" (still filling in)":"")));
+    s.append(r,hit);
+    if(i===0 || (d.endsWith("-01") && i<n-4) || i===n-1) s.append(sv("text",{x:x+bw/2,y:H-6,"text-anchor":i===0?"start":i===n-1?"end":"middle"},fmtDay(d)));
+  });
+  if(avg>0){ s.append(sv("line",{x1:L,x2:W-R,y1:y(avg),y2:y(avg),class:"avg"}), sv("text",{x:W-R,y:y(avg)-5,"text-anchor":"end"},"Now ≈ "+money(cur,r2(avg))+" a day")); }
+  return s;
+}
+
+// The account-wide monthly budget Google alerts on, if there is one (the smallest, if several).
+function accountBudget(acc){
+  const b=LIVE?.budgets?.[acc.id];
+  if(!b?.ok) return null;
+  const monthly=b.list.filter(x=>x.wholeAccount && x.period==="MONTH" && x.amount>0).sort((a,c)=>a.amount-c.amount);
+  return monthly[0] || null;
+}
+// Month-to-date by usage day, and where the month heads at the current pace. The last two
+// days are still being filled in, so they are topped up to the pace for the forecast.
+function budgetProgress(c, thisM){
+  const {acc, live, rr}=c, b=c.budget;
+  if(!b || !live || !isCurrent(live)) return null;
+  const src = b.credits==="EXCLUDE_ALL_CREDITS" ? live.dailyGross : live.daily;
+  const days=Object.entries(src||{}).filter(([d])=>d.slice(0,7).replace("-","")===thisM).sort((a,x)=>a[0]<x[0]?-1:1);
+  const y=+thisM.slice(0,4), m=+thisM.slice(4), inMonth=new Date(Date.UTC(y,m,0)).getUTCDate();
+  const pace=dayPace(src, thisM);
+  const perDay=isClosed(c)||!pace? 0 : pace.perDay, paceNote=isClosed(c)? "account closed" : pace? pace.note : "no recent days";
+  const spent=days.reduce((a,x)=>a+x[1],0);
+  const lastDay=days.length? +days.at(-1)[0].slice(8,10) : 0;
+  const topUp=pace?.complete? days.filter(([d])=>stillFilling(d)).reduce((a,[,v])=>a+Math.max(0,perDay-v),0) : 0;
+  const forecast=spent+topUp+perDay*Math.max(0,inMonth-lastDay);
+  return {budget:b, days, inMonth, lastDay, spent:r2(spent), forecast:r2(forecast), pct:Math.round(spent/b.amount*100), fpct:Math.round(forecast/b.amount*100), perDay, paceNote};
+}
+function budgetLevel(p){ return p.spent>=p.budget.amount ? "bad" : (p.fpct>100 || p.pct>=90) ? "warn" : "ok"; }
+
+// Running total for the month against the budget line, with the forecast dashed to month end.
+function budgetChart(p, cur, thisM){
+  const W=plotW(),H=210,L=48,R=92,T=12,B=24, pw=W-L-R, ph=H-T-B, amt=p.budget.amount;
+  const max=niceMax(Math.max(amt*1.12, p.forecast*1.05, p.spent*1.05));
+  const x=d=>L+(d-0.5)/p.inMonth*pw, y=v=>T+ph-v/max*ph;
+  const s=sv("svg",{viewBox:`0 0 ${W} ${H}`,class:"plot",role:"img","aria-label":monthLong(thisM)+": "+money(cur,p.spent)+" spent of a "+money(cur,amt)+" budget, heading for about "+money(cur,p.forecast)});
+  for(const g of [0,max/2,max]){ s.append(sv("line",{x1:L,x2:W-R,y1:y(g),y2:y(g),class:"grid"}), sv("text",{x:L-6,y:y(g)+4,"text-anchor":"end"},axisMoney(cur,g))); }
+  for(const t of p.budget.thresholds.filter(t=>!t.forecast && t.pct<100)){ const v=amt*t.pct/100; s.append(sv("line",{x1:L,x2:W-R,y1:y(v),y2:y(v),class:"thr"}), sv("text",{x:W-R+4,y:y(v)+4},t.pct+"%")); }
+  s.append(sv("line",{x1:L,x2:W-R,y1:y(amt),y2:y(amt),class:"budget"}), sv("text",{x:W-R+4,y:y(amt)+4,class:"blab"},"Budget "+axisMoney(cur,amt)));
+  let run=0; const pts=[[x(0.5),y(0)]];
+  for(const [d,v] of p.days){ run+=v; pts.push([x(+d.slice(8,10)),y(run)]); }
+  if(pts.length>1){
+    s.append(sv("path",{d:"M"+pts.map(q=>q.join(",")).join("L")+`L${pts.at(-1)[0]},${y(0)}L${pts[0][0]},${y(0)}Z`,class:"area"}));
+    s.append(sv("path",{d:"M"+pts.map(q=>q.join(",")).join("L"),class:"cum"}));
+    if(p.lastDay<p.inMonth && p.perDay>0) s.append(sv("path",{d:`M${pts.at(-1).join(",")}L${x(p.inMonth)},${y(p.forecast)}`,class:"fc"}));
+    let run2=0; for(const [d,v] of p.days){ run2+=v; const dd=+d.slice(8,10); const hit=sv("rect",{x:x(dd)-pw/p.inMonth/2,y:T,width:pw/p.inMonth,height:ph,class:"hit"}); hit.append(sv("title",null,fmtDay(d)+": "+money(cur,v)+" that day, "+money(cur,r2(run2))+" so far")); s.append(hit); }
+  }
+  const lastLabel=new Date(Date.UTC(+thisM.slice(0,4),+thisM.slice(4)-1,p.inMonth)).toISOString().slice(0,10);
+  s.append(sv("text",{x:x(1),y:H-6,"text-anchor":"middle"},fmtDay(thisM.slice(0,4)+"-"+thisM.slice(4)+"-01")), sv("text",{x:x(p.inMonth),y:H-6,"text-anchor":"middle"},fmtDay(lastLabel)));
+  return s;
+}
+
+function budgetBlock(c, thisM){
+  const {acc, cur}=c, raw=LIVE?.budgets?.[acc.id], wrap=el("div");
+  if(!LIVE || isClosed(c)) return null;
+  wrap.append(el("h3",null,"This month vs budget"));
+  const p=c.progress;
+  if(!p){
+    if(raw && !raw.ok) wrap.append(el("p","sub","Budgets can't be read yet: "+String(raw.error).slice(0,160)));
+    else if(c.budget) wrap.append(el("p","sub","Budget "+money(cur,c.budget.amount)+" a month. Waiting for recent daily figures from the billing export."));
+    else wrap.append(el("p","sub","No account-wide monthly budget is set in Google Cloud for this account"+(raw?.ok&&raw.list.length? " ("+raw.list.length+" budget"+(raw.list.length===1?"":"s")+" cover single projects only)":"")+"."));
+    return wrap;
+  }
+  const lvl=budgetLevel(p), sumRow=el("div","bsum");
+  sumRow.append(el("b","num",money(cur,p.spent)), el("span","sub","of "+money(cur,p.budget.amount)+" · "+p.pct+"% used"),
+    el("span","pill "+lvl, lvl==="bad"?"Over budget" : p.fpct>100?"Heading over budget":"On track"));
+  wrap.append(sumRow);
+  const meter=el("div","meter"), fill=el("div"); fill.style.width=Math.min(100,p.pct)+"%"; fill.style.background= lvl==="ok"?"var(--good)":lvl==="warn"?"var(--warn-ink)":"var(--bad)"; meter.append(fill); wrap.append(meter);
+  wrap.append(el("p","sub","At about "+money(cur,r2(p.perDay))+" a day ("+p.paceNote+") the month ends near "+money(cur,p.forecast)+", "+p.fpct+"% of the budget. "+
+    "Google emails the billing admins at "+p.budget.thresholds.filter(t=>!t.forecast).map(t=>t.pct+"%").join(", ")+" of the budget"+(p.budget.thresholds.some(t=>t.forecast)?", and when its own forecast passes "+p.budget.thresholds.filter(t=>t.forecast).map(t=>t.pct+"%").join(", "):"")+" (“"+p.budget.name+"”). Figures are after credits, before tax, and lag Google by a few hours."));
+  wrap.append(budgetChart(p, cur, thisM));
+  const lg=el("div","legend"); [["var(--accent)","spent so far"],["var(--bad)","budget"]].forEach(([c2,t])=>{ const s2=el("span"); const sw=el("span","sw"); sw.style.background=c2; s2.append(sw,t); lg.append(s2); });
+  lg.append(el("span",null,"dashed: forecast to month end")); wrap.append(lg);
+  return wrap;
+}
+
 const SELECTED={}, PICKED={};
 function detail(c, thisM){
   const {acc, live, st, cur, months, rr} = c;
@@ -686,6 +818,7 @@ function detail(c, thisM){
     sec.append(box2);
   }
 
+  const bb=budgetBlock(c, thisM); if(bb) sec.append(bb);
   const body=el("div"); sec.append(body);
   if(!PICKED[acc.id]) SELECTED[acc.id] = Object.keys(months).filter(m=>sum(months[m].svc)>0.004).pop() || thisM;
   const draw=()=>{
@@ -718,11 +851,11 @@ function detail(c, thisM){
 
     const dsrc = isCurrent(live) ? (acc.useGross ? live?.dailyGross : live?.daily) : null;
     if(dsrc && Object.keys(dsrc).length){
-      body.append(el("h3",null,"Daily, last 40 days"));
-      const days=Object.entries(dsrc).sort((a,b)=>a[0]<b[0]?-1:1); const dmax=Math.max(0.01,...days.map(d=>d[1]));
-      const sp=el("div","spark"); sp.setAttribute("role","img"); sp.setAttribute("aria-label","Daily cost "+days[0][0]+" to "+days.at(-1)[0]);
-      for(const [d,v] of days){ const bar=el("div"); bar.style.height=Math.max(1,v/dmax*64)+"px"; bar.title=d+": "+money(cur,v); sp.append(bar); }
-      body.append(sp);
+      body.append(el("h3",null,"Daily spend, last 40 days"+(acc.useGross?" (usage value)":"")));
+      const days=Object.entries(dsrc).sort((a,b)=>a[0]<b[0]?-1:1).slice(-40);
+      const pace=c.rr.src==="live"? {perDay:c.rr.perDay} : null;
+      body.append(dailyChart(days, cur, thisM, pace));
+      const lg=el("div","legend"); lg.append(el("span",null,"Pale bars: earlier months and the last two days, which Google is still filling in. Dashed line: today's pace ("+c.rr.note+"). Hover or tap a bar for its amount.")); body.append(lg);
     }
 
     const two=el("div","two"), lft=el("div"), rgt=el("div"); two.append(lft,rgt); body.append(two);
